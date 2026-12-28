@@ -19,6 +19,8 @@ import { createPublicCardsRouter } from "./modules/cards/cards.routes";
 import { createVisitsRouter } from "./modules/visits/visits.routes";
 import { createReferralsRouter } from "./modules/referrals/referrals.routes";
 import { createRedemptionsRouter } from "./modules/redemptions/redemptions.routes";
+import { createRelancesRouter } from "./modules/relances/relances.routes";
+import { createIaConfirmationRouter } from "./modules/ia-confirmation/ia.routes";
 import { createAppointmentsRouter } from "./modules/appointments/appointments.routes";
 import { createCampaignsRouter } from "./modules/campaigns/campaigns.routes";
 import { createAdminStatsRouter } from "./modules/admin-stats/admin-stats.routes";
@@ -34,6 +36,8 @@ import {
   appointments,
   services,
   campaigns,
+  salons,
+  iaConversations,
 } from "./db/schema";
 
 export interface CreateAppDeps {
@@ -123,117 +127,140 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   const internalCronRouter = express.Router();
   internalCronRouter.use(createCronSecretMiddleware(env.CRON_SECRET));
 
-  // 1. Relances d'inactivité : pour chaque client actif, si la prochaine échéance
-  //    (dernière visite + 14 jours) est dans 2 jours et qu'aucun RDV n'est prévu,
+  // 1. Relances d'inactivité : pour chaque salon, si la dernière visite +
+  //    intervalle configuré est atteinte et qu'aucun RDV n'est prévu,
   //    écrire un message outbox de relance.
   internalCronRouter.post("/relances", async (_req, res) => {
     try {
       const now = new Date();
-      const twoDaysLater = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
 
-      // Clients avec une dernière visite et sans RDV à venir, dont l'échéance est dans ~2 jours
-      const clientsToRelance = await db
-        .select({
-          clientId: clients.id,
-          salonId: clients.salonId,
-          phoneE164: clients.phoneE164,
-          firstName: clients.firstName,
-          lastVisitAt: visits.visitedAt,
-        })
-        .from(clients)
-        .innerJoin(
-          visits,
-          and(
-            eq(visits.clientId, clients.id),
-            eq(visits.salonId, clients.salonId),
-            eq(visits.status, "VALIDATED")
-          )
-        )
-        .where(
-          and(
-            eq(clients.status, "ACTIVE")
-          )
-        )
-        .limit(100);
+      // Salons avec relances activées (config dans settings_json)
+      const allSalons = await db
+        .select({ id: salons.id, settingsJson: salons.settingsJson })
+        .from(salons)
+        .where(eq(salons.status, "ACTIVE"));
+
+      const salonsWithRelance = [];
+      for (const s of allSalons) {
+        const settings = (s.settingsJson as any) ?? {};
+        if (settings.relanceActif !== false) {
+          salonsWithRelance.push({
+            salonId: s.id,
+            intervalleJours: settings.relanceIntervalleJours ?? 14,
+          });
+        }
+      }
 
       let queued = 0;
-      for (const c of clientsToRelance) {
-        const consentRow = await db
-          .select({ serviceOptIn: consents.serviceOptIn, optedOutAt: consents.optedOutAt })
-          .from(consents)
-          .where(
+      for (const s of salonsWithRelance) {
+        const salonId = s.salonId;
+        const intervalleJours = s.intervalleJours ?? 14;
+
+        // Clients actifs avec dernière visite, sans RDV à venir
+        const clientsToRelance = await db
+          .select({
+            clientId: clients.id,
+            phoneE164: clients.phoneE164,
+            firstName: clients.firstName,
+            lastVisitAt: visits.visitedAt,
+          })
+          .from(clients)
+          .leftJoin(
+            visits,
             and(
-              eq(consents.clientId, c.clientId),
-              eq(consents.salonId, c.salonId),
-              eq(consents.channel, "WHATSAPP")
+              eq(visits.clientId, clients.id),
+              eq(visits.salonId, salonId),
+              eq(visits.status, "VALIDATED")
             )
           )
-          .limit(1);
-        const consent = consentRow[0];
-        if (!consent || !consent.serviceOptIn || consent.optedOutAt !== null) continue;
-
-        const lastVisit = c.lastVisitAt ? new Date(c.lastVisitAt) : now;
-        const dueDate = new Date(lastVisit.getTime() + 14 * 24 * 60 * 60 * 1000);
-        const dueInDays = Math.round((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        if (dueInDays !== 2) continue;
-
-        // Aucun RDV programmé pour ce client
-        const existingAppt = await db
-          .select({ id: appointments.id })
-          .from(appointments)
           .where(
             and(
-              eq(appointments.clientId, c.clientId),
-              eq(appointments.salonId, c.salonId),
-              eq(appointments.status, "BOOKED")
+              eq(clients.salonId, salonId),
+              eq(clients.status, "ACTIVE")
             )
           )
-          .limit(1);
-        if (existingAppt[0]) continue;
+          .limit(50);
 
-        // Déjà un message outbox récent pour ce client (éviter le spam)
-        const existingOutbox = await db
-          .select({ id: outboxMessages.id })
-          .from(outboxMessages)
-          .where(
-            and(
-              eq(outboxMessages.clientId, c.clientId),
-              eq(outboxMessages.category, "SERVICE"),
-              sql`${outboxMessages.createdAt} >= now() - interval '7 days'`
+        for (const c of clientsToRelance) {
+          if (!c.phoneE164 || !c.lastVisitAt) continue;
+
+          const consentRow = await db
+            .select({ serviceOptIn: consents.serviceOptIn, optedOutAt: consents.optedOutAt })
+            .from(consents)
+            .where(
+              and(
+                eq(consents.clientId, c.clientId),
+                eq(consents.salonId, salonId),
+                eq(consents.channel, "WHATSAPP")
+              )
             )
-          )
-          .limit(1);
-        if (existingOutbox[0]) continue;
+            .limit(1);
+          const consent = consentRow[0];
+          if (!consent || !consent.serviceOptIn || consent.optedOutAt !== null) continue;
 
-        const template = await db
-          .select({ bodyFr: messageTemplates.bodyFr })
-          .from(messageTemplates)
-          .where(
-            and(
-              eq(messageTemplates.salonId, c.salonId),
-              eq(messageTemplates.code, "REACTIVATION"),
-              eq(messageTemplates.isActive, true)
+          const lastVisit = new Date(c.lastVisitAt);
+          const daysSince = Math.floor((now.getTime() - lastVisit.getTime()) / (1000 * 60 * 60 * 24));
+          if (daysSince < intervalleJours) continue;
+
+          // Aucun RDV programmé pour ce client
+          const existingAppt = await db
+            .select({ id: appointments.id })
+            .from(appointments)
+            .where(
+              and(
+                eq(appointments.clientId, c.clientId),
+                eq(appointments.salonId, salonId),
+                eq(appointments.status, "BOOKED")
+              )
             )
-          )
-          .limit(1);
-        const body = template[0]
-          ? template[0].bodyFr.replace("{{prenom}}", c.firstName || "client").replace("{{salon}}", "votre salon").replace("{{lien_carte}}", "")
-          : "Cela fait un moment ! Votre équipe vous attend.";
+            .limit(1);
+          if (existingAppt[0]) continue;
 
-        await db
-          .insert(outboxMessages)
-          .values({
-            salonId: c.salonId,
-            clientId: c.clientId,
-            toPhoneE164: c.phoneE164,
-            channel: "WHATSAPP",
-            category: "SERVICE",
-            templateCode: "REACTIVATION",
-            bodyText: body,
-            status: "PENDING",
-            nextAttemptAt: now,
-          });
-        queued += 1;
+          // Déjà un message outbox récent pour ce client (éviter le spam)
+          const existingOutbox = await db
+            .select({ id: outboxMessages.id })
+            .from(outboxMessages)
+            .where(
+              and(
+                eq(outboxMessages.clientId, c.clientId),
+                eq(outboxMessages.salonId, salonId),
+                eq(outboxMessages.category, "SERVICE"),
+                sql`${outboxMessages.createdAt} >= now() - interval '7 days'`
+              )
+            )
+            .limit(1);
+          if (existingOutbox[0]) continue;
+
+          const template = await db
+            .select({ bodyFr: messageTemplates.bodyFr })
+            .from(messageTemplates)
+            .where(
+              and(
+                eq(messageTemplates.salonId, salonId),
+                eq(messageTemplates.code, "REACTIVATION"),
+                eq(messageTemplates.isActive, true)
+              )
+            )
+            .limit(1);
+          const body = template[0]
+            ? template[0].bodyFr.replace("{{prenom}}", c.firstName || "client").replace("{{salon}}", "votre salon").replace("{{lien_carte}}", "")
+            : "Cela fait un moment ! Votre équipe vous attend.";
+
+          await db
+            .insert(outboxMessages)
+            .values({
+              salonId,
+              clientId: c.clientId,
+              toPhoneE164: c.phoneE164,
+              channel: "WHATSAPP",
+              category: "SERVICE",
+              templateCode: "REACTIVATION",
+              bodyText: body,
+              status: "PENDING",
+              nextAttemptAt: now,
+            });
+          queued += 1;
+        }
       }
 
       res.status(200).json({ queued, job: "relances" });
@@ -407,6 +434,129 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
     }
   });
 
+  // 4. Confirmation IA automatique : envoyer des messages de confirmation
+  //    pour les rendez-vous de demain dans les salons avec IA activée.
+  internalCronRouter.post("/ia-confirmations", async (_req, res) => {
+    try {
+      const now = new Date();
+      const tomorrowStart = new Date(now);
+      tomorrowStart.setHours(0, 0, 0, 0);
+      tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+      const tomorrowEnd = new Date(tomorrowStart);
+      tomorrowEnd.setDate(tomorrowEnd.getDate() + 1);
+
+      // Salons avec IA confirmation activée (config dans settings_json)
+      const allSalonsIa = await db
+        .select({ id: salons.id, settingsJson: salons.settingsJson })
+        .from(salons)
+        .where(eq(salons.status, "ACTIVE"));
+
+      const salonsWithIa = [];
+      for (const s of allSalonsIa) {
+        const settings = (s.settingsJson as any) ?? {};
+        if (settings.iaConfirmationActif === true) {
+          salonsWithIa.push({ salonId: s.id });
+        }
+      }
+
+      let queued = 0;
+      for (const s of salonsWithIa) {
+        const salonId = s.salonId;
+
+        // Rendez-vous BOOKED pour demain, sans conversation IA existante en cours
+        const rdvs = await db
+          .select({
+            appointmentId: appointments.id,
+            clientId: appointments.clientId,
+            startsAt: appointments.startsAt,
+          })
+          .from(appointments)
+          .where(
+            and(
+              eq(appointments.salonId, salonId),
+              eq(appointments.status, "BOOKED"),
+              sql`${appointments.startsAt} >= ${tomorrowStart}`,
+              sql`${appointments.startsAt} < ${tomorrowEnd}`
+            )
+          )
+          .limit(50);
+
+        for (const rdv of rdvs) {
+          // Vérifier qu'il n'y a pas déjà une conversation IA en cours pour ce RDV
+          const existingConv = await db
+            .select({ id: iaConversations.id })
+            .from(iaConversations)
+            .where(
+              and(
+                eq(iaConversations.appointmentId, rdv.appointmentId),
+                eq(iaConversations.status, "en_cours")
+              )
+            )
+            .limit(1);
+          if (existingConv[0]) continue;
+
+          // Client et consentement
+          const client = await db
+            .select({ id: clients.id, phoneE164: clients.phoneE164, firstName: clients.firstName })
+            .from(clients)
+            .where(and(eq(clients.id, rdv.clientId), eq(clients.salonId, salonId)))
+            .limit(1);
+          if (!client[0] || !client[0].phoneE164) continue;
+
+          const consent = await db
+            .select({ serviceOptIn: consents.serviceOptIn, optedOutAt: consents.optedOutAt })
+            .from(consents)
+            .where(
+              and(
+                eq(consents.clientId, rdv.clientId),
+                eq(consents.salonId, salonId),
+                eq(consents.channel, "WHATSAPP")
+              )
+            )
+            .limit(1);
+          if (!consent[0] || !consent[0].serviceOptIn || consent[0].optedOutAt !== null) continue;
+
+          // Créer conversation IA
+          const convInsert = await db
+            .insert(iaConversations)
+            .values({
+              salonId,
+              clientId: rdv.clientId,
+              appointmentId: rdv.appointmentId,
+              messagesJson: [],
+              status: "en_cours",
+              confirmation: null,
+            })
+            .returning({ id: iaConversations.id });
+          const conv = convInsert[0];
+
+          const prenom = client[0].firstName || "client";
+          const rdvDate = new Date(rdv.startsAt);
+          const message = `Bonjour ${prenom}, voulez-vous confirmer votre rendez-vous le ${rdvDate.toLocaleDateString("fr-FR")} à ${rdvDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ? Répondez OUI, NON ou REPORTER.`;
+
+          await db.insert(outboxMessages).values({
+            salonId,
+            clientId: rdv.clientId,
+            toPhoneE164: client[0].phoneE164,
+            channel: "WHATSAPP",
+            category: "SERVICE",
+            templateCode: "IA_CONFIRMATION",
+            bodyText: message,
+            status: "PENDING",
+            nextAttemptAt: now,
+          });
+          queued += 1;
+        }
+      }
+
+      res.status(200).json({ queued, job: "ia-confirmations" });
+    } catch (err) {
+      res.status(500).json({
+        error: { code: "CRON_JOB_FAILED", message: "Échec du job ia-confirmations." },
+      });
+    }
+  });
+
   app.use("/internal/cron", internalCronRouter);
 
   const internalWorkerRouter = express.Router();
@@ -435,6 +585,8 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   app.use("/api/v1/salons/:salonId/redemptions", createRedemptionsRouter(db, env));
   app.use("/api/v1/salons/:salonId/appointments", createAppointmentsRouter(db, env));
   app.use("/api/v1/salons/:salonId/campaigns", createCampaignsRouter(db, env));
+  app.use("/api/v1/salons/:salonId/relances", createRelancesRouter(db, env));
+  app.use("/api/v1/salons/:salonId/ia-confirmation", createIaConfirmationRouter(db, env));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

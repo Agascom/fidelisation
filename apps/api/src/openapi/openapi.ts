@@ -26,6 +26,8 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
       { name: "Appointments" },
       { name: "Campaigns" },
       { name: "AdminStats" },
+      { name: "Relances" },
+      { name: "IaConfirmation" },
     ],
     components: {
       securitySchemes: {
@@ -1137,6 +1139,172 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
           summary: "Statistiques par salon (super admin)",
           security: [{ bearerAuth: [] }],
           responses: { "200": { description: "Statistiques par salon" } },
+        },
+      },
+      // ---- Relances configurables (Phase 7) ----
+      "/api/v1/salons/{salonId}/relances/config": {
+        get: {
+          tags: ["Relances"],
+          summary: "Configuration des relances d'inactivité",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Configuration relances" } },
+        },
+        patch: {
+          tags: ["Relances"],
+          summary: "Modifier la configuration des relances",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    intervalleJours: { type: "integer", minimum: 1, maximum: 365 },
+                    actif: { type: "boolean" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Configuration modifiée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/relances/clients/{clientId}/preferences": {
+        get: {
+          tags: ["Relances"],
+          summary: "Préférences de relance d'un client",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Préférences client" } },
+        },
+        patch: {
+          tags: ["Relances"],
+          summary: "Modifier les préférences de relance d'un client",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    intervalleJoursOverride: { type: "integer", minimum: 1, maximum: 365 },
+                    actif: { type: "boolean" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Préférences modifiées" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/relances/a-relancer": {
+        get: {
+          tags: ["Relances"],
+          summary: "Clients à relancer aujourd'hui",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Liste des clients à relancer" } },
+        },
+      },
+      // ---- Confirmation IA rendez-vous (Phase 7) ----
+      "/api/v1/salons/{salonId}/ia-confirmation/config": {
+        get: {
+          tags: ["IaConfirmation"],
+          summary: "Configuration confirmation IA",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Configuration IA" } },
+        },
+        patch: {
+          tags: ["IaConfirmation"],
+          summary: "Activer/désactiver la confirmation IA",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { actif: { type: "boolean" } },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Configuration IA modifiée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/ia-confirmation/confirmation/envoyer": {
+        post: {
+          tags: ["IaConfirmation"],
+          summary: "Envoyer une confirmation de rendez-vous par IA (WhatsApp)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["clientId", "telephone"],
+                  properties: {
+                    clientId: { type: "string", format: "uuid" },
+                    appointmentId: { type: "string", format: "uuid" },
+                    telephone: { type: "string" },
+                    message: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Confirmation envoyée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/ia-confirmation/confirmation/repondre": {
+        post: {
+          tags: ["IaConfirmation"],
+          summary: "Traiter une réponse client au chatbot IA",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["conversationId", "reponse"],
+                  properties: {
+                    conversationId: { type: "string", format: "uuid" },
+                    reponse: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Réponse traitée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/ia-confirmation/conversations": {
+        get: {
+          tags: ["IaConfirmation"],
+          summary: "Historique des conversations IA",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "query", schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Conversations IA" } },
         },
       },
     },

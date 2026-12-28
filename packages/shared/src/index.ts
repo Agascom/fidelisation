@@ -11,4 +11,6 @@ export * from "./schemas/visit.schema";
 export * from "./schemas/referral.schema";
 export * from "./schemas/appointment.schema";
 export * from "./schemas/campaign.schema";
+export * from "./schemas/relance.schema";
+export * from "./schemas/ia.schema";
 export * from "./types";

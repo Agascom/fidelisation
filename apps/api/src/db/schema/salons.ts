@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, text, timestamp, uuid, jsonb } from "drizzle-orm/pg-core";
+import { boolean, integer, pgEnum, pgTable, text, timestamp, uuid, jsonb } from "drizzle-orm/pg-core";
 import { SALON_STATUSES, type SalonStatus } from "@fideli/shared";
 
 export const salonStatusEnum = pgEnum("salon_status", SALON_STATUSES);
@@ -11,6 +11,9 @@ export interface SalonSettings {
   referralWelcomeEnabled: boolean;
   referralWelcomeBenefitType: "PERCENT" | "AMOUNT" | "FREE_SERVICE";
   referralWelcomeBenefitValue: number;
+  relanceIntervalleJours: number;
+  relanceActif: boolean;
+  iaConfirmationActif: boolean;
 }
 
 export const DEFAULT_SALON_SETTINGS: SalonSettings = {
@@ -21,6 +24,9 @@ export const DEFAULT_SALON_SETTINGS: SalonSettings = {
   referralWelcomeEnabled: true,
   referralWelcomeBenefitType: "PERCENT",
   referralWelcomeBenefitValue: 10,
+  relanceIntervalleJours: 14,
+  relanceActif: true,
+  iaConfirmationActif: false,
 };
 
 export const salons = pgTable("salons", {

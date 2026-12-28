@@ -9,4 +9,6 @@ export * from "./schemas/loyalty.schema";
 export * from "./schemas/service.schema";
 export * from "./schemas/visit.schema";
 export * from "./schemas/referral.schema";
+export * from "./schemas/appointment.schema";
+export * from "./schemas/campaign.schema";
 export * from "./types";

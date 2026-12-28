@@ -1,0 +1,26 @@
+{
+  "name": "@fideli/wa-worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "commonjs",
+  "main": "dist/server.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "echo 'wa-worker: pas de build TS (JS pur)'",
+    "start": "node dist/server.js",
+    "dev": "node src/server.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.3.1",
+    "argon2": "0.45.3",
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

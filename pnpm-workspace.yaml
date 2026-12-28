@@ -1,7 +1,6 @@
 packages:
   - "packages/*"
   - "apps/api"
-  - "apps/wa-worker"
   - "apps/web"
   - "apps/mobile"
 

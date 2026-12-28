@@ -14,7 +14,7 @@ import { clients } from "./clients";
 import { services } from "./services";
 import { memberships } from "./memberships";
 import { appointments } from "./appointments";
-import { loyaltyPrograms } from "./loyalty";
+import { loyaltyCards, loyaltyPrograms } from "./loyalty";
 
 export const VISIT_STATUSES = ["VALIDATED", "CANCELLED"] as const;
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
@@ -33,6 +33,7 @@ export const visits = pgTable(
       .references(() => clients.id, { onDelete: "restrict" }),
     programId: uuid("program_id").references(() => loyaltyPrograms.id, { onDelete: "restrict" }),
     serviceId: uuid("service_id").references(() => services.id, { onDelete: "restrict" }),
+    cardId: uuid("card_id").references(() => loyaltyCards.id, { onDelete: "restrict" }),
     appointmentId: uuid("appointment_id").references(() => appointments.id, { onDelete: "restrict" }),
     performedByMembershipId: uuid("performed_by_membership_id").references(() => memberships.id, {
       onDelete: "restrict",
@@ -46,6 +47,9 @@ export const visits = pgTable(
     cancelledByMembershipId: uuid("cancelled_by_membership_id").references(() => memberships.id, {
       onDelete: "restrict",
     }),
+    stampsAwarded: integer("stamps_awarded").notNull().default(0),
+    pointsAwarded: integer("points_awarded").notNull().default(0),
+    rewardEarned: boolean("reward_earned").notNull().default(false),
     idempotencyKey: text("idempotency_key").notNull(),
     source: text("source").notNull().default("MANUAL"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

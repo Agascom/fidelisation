@@ -11,6 +11,12 @@ import { createAuthRouter } from "./modules/auth/auth.routes";
 import { createAdminSalonsRouter, createSalonScopedRouter } from "./modules/salons/salons.routes";
 import { createClientsRouter } from "./modules/clients/clients.routes";
 import { createMembershipsRouter } from "./modules/memberships/memberships.routes";
+import { createProgramsRouter } from "./modules/programs/programs.routes";
+import { createCatalogServicesRouter } from "./modules/catalog/services.routes";
+import { createClientCardsRouter } from "./modules/cards/cards.routes";
+import { createStaffCardLookupRouter } from "./modules/cards/cards.routes";
+import { createPublicCardsRouter } from "./modules/cards/cards.routes";
+import { createVisitsRouter } from "./modules/visits/visits.routes";
 import { createHealthRouter } from "./modules/health/health.routes";
 import { createOpenApiDocument } from "./openapi/openapi";
 
@@ -115,6 +121,18 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   app.use("/api/v1/salons/:salonId/clients", createClientsRouter(db, env));
   app.use("/api/v1/salons/:salonId/memberships", createMembershipsRouter(db, env));
   app.use("/api/v1/salons/:salonId", createSalonScopedRouter(db, env));
+  app.use("/api/v1/salons/:salonId/programs", createProgramsRouter(db, env));
+  app.use("/api/v1/salons/:salonId/catalog/services", createCatalogServicesRouter(db, env));
+  app.use(
+    "/api/v1/salons/:salonId/clients/:clientId/cards",
+    createClientCardsRouter(db, env)
+  );
+  app.use(
+    "/api/v1/salons/:salonId/clients/:clientId/cards/lookup",
+    createStaffCardLookupRouter(db, env)
+  );
+  app.use("/api/v1/cards", createPublicCardsRouter(db, env));
+  app.use("/api/v1/salons/:salonId/visits", createVisitsRouter(db, env));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

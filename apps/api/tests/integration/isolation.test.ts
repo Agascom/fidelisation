@@ -468,6 +468,19 @@ describe("Isolation multi-salons et contrôle des rôles (RBAC)", () => {
       "/api/v1/salons/{salonId}/clients": ["get", "post"],
       "/api/v1/salons/{salonId}/clients/{clientId}": ["get", "delete"],
       "/api/v1/salons/{salonId}/clients/{clientId}/export": ["get"],
+      // Phase 2
+      "/api/v1/salons/{salonId}/programs": ["get", "post"],
+      "/api/v1/salons/{salonId}/programs/{programId}": ["patch"],
+      "/api/v1/salons/{salonId}/catalog/services": ["get", "post"],
+      "/api/v1/salons/{salonId}/catalog/services/{serviceId}": ["patch"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards": ["get", "post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards/lookup": ["post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards/{cardId}/rotate-token": ["post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards/{cardId}/revoke": ["post"],
+      "/api/v1/cards/{publicToken}": ["get", "patch"],
+      "/api/v1/cards/{publicToken}/qr": ["get"],
+      "/api/v1/salons/{salonId}/visits": ["get", "post"],
+      "/api/v1/salons/{salonId}/visits/{visitId}/cancel": ["post"],
     };
 
     expect(Object.keys(spec.body.paths).sort()).toEqual(Object.keys(expectedPaths).sort());

@@ -7,6 +7,7 @@ import { shouldUseSsl } from "../../config/db";
 import {
   clients,
   consents,
+  loyaltyCards,
   loyaltyPrograms,
   memberships,
   messageTemplates,
@@ -196,6 +197,28 @@ async function ensureClient(params: {
         referrerClientId: referredByClientId,
         referredClientId: client.id,
         status: "PENDING",
+      });
+    }
+  }
+
+  // Émet une carte par programme actif du salon (jetons en clair non retournés par le seed)
+  const activePrograms = await db
+    .select({ id: loyaltyPrograms.id })
+    .from(loyaltyPrograms)
+    .where(and(eq(loyaltyPrograms.salonId, salonId), eq(loyaltyPrograms.isActive, true)));
+  for (const program of activePrograms) {
+    const existingCard = await db
+      .select({ id: loyaltyCards.id })
+      .from(loyaltyCards)
+      .where(and(eq(loyaltyCards.clientId, client.id), eq(loyaltyCards.programId, program.id)))
+      .limit(1);
+    if (!existingCard[0]) {
+      await db.insert(loyaltyCards).values({
+        salonId,
+        clientId: client.id,
+        programId: program.id,
+        publicTokenHash: require("node:crypto").createHash("sha256").update(require("node:crypto").randomBytes(48).toString("base64url")).digest("hex"),
+        isActive: true,
       });
     }
   }

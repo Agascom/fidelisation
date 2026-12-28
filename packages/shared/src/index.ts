@@ -5,4 +5,7 @@ export * from "./schemas/common.schema";
 export * from "./schemas/auth.schema";
 export * from "./schemas/salon.schema";
 export * from "./schemas/client.schema";
+export * from "./schemas/loyalty.schema";
+export * from "./schemas/service.schema";
+export * from "./schemas/visit.schema";
 export * from "./types";

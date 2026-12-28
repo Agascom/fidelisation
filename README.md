@@ -13,7 +13,7 @@ Le développement suit strictement le découpage en **6 phases** de `AGENTS.md` 
 | Phase | Contenu | Statut |
 |---|---|---|
 | **1** | Monorepo pnpm, schéma Neon Drizzle (22 tables) et migrations versionnées, authentification sécurisée (Argon2id, JWT courts, refresh tokens rotatifs avec révocation de famille), RBAC, isolation multi-salons, gestion super admin (salons + suivi abonnements), gestion gérant (membres du salon), clients de base (création, liste, fiche, consentements, export et anonymisation RGPD), middleware `/internal/cron/*` secret (sans faux jobs), tests unitaires et d'intégration sur vrai PostgreSQL, OpenAPI 3.1, guides de déploiement Neon & Hostinger, bundle de production Hostinger testé | **Livrée — en attente de votre accord pour la Phase 2 (et de vos accès pour l'essai Hostinger réel)** |
-| **2** | Clients complets, programmes de fidélité (tampons / points), cartes web personnelles par lien à jeton long révocable, QR codes, visites (idempotence, anti-doublon, annulation tracée), application mobile Expo de base | À venir |
+| **2** | Clients complets, programmes de fidélité (tampons / points), cartes web personnelles par lien à jeton long révocable, QR codes, visites (idempotence, anti-doublon, annulation tracée), application mobile Expo de base | Livrée |
 | **3** | Parrainage complet (qualification après 1re visite payée du filleul nouveau client), paliers configurables, récompenses à usage unique | À venir |
 | **4** | Worker WhatsApp (`apps/wa-worker`, Baileys officiel sur VPS / PC dev, jamais sur Hostinger), sessions par salon avec auth chiffrée en PostgreSQL, file `outbox_messages`, messages transactionnels | À venir |
 | **5** | Relances d'inactivité calculées (médiane des visites, 14 jours par défaut), rappels de rendez-vous, campagnes/diffusions protégées et consentements « STOP » | À venir |
@@ -191,7 +191,7 @@ Les 21 tables minimales exigées par la spécification sont toutes présentes, p
 
 - **Tenants, utilisateurs et accès** : `salons`, `users`, `memberships` (rôles `MANAGER` / `EMPLOYEE`, statuts `ACTIVE` / `SUSPENDED` / `REVOKED`), `auth_refresh_tokens` (`token_hash` SHA-256, `family_id`, `expires_at`, `revoked_at`, `replaced_by_token_id`, `device_label`), `subscriptions` (plan, statut, dates de période, `amount_xaf`, `payment_method_manual`, `notes`), `audit_logs` (sévérité `INFO` / `WARN` / `SECURITY`).
 - **Clients et consentements** : `clients` (`client_number` séquentiel par salon, `phone_e164`, `referral_code` unique par salon, `referred_by_client_id`, `status` `ACTIVE` / `ARCHIVED` / `ANONYMIZED`, `anonymized_at`), `consents` (séparés `service_opt_in` et `marketing_opt_in`, dates d'opt-in et `opted_out_at`, `source`).
-- **Fidélité et visites** : `loyalty_programs` (`STAMPS` ou `POINTS`), `loyalty_cards` (jeton de carte long et révocable, points/tampons), `services` (`price_xaf` entier, `is_haircut`), `visits` (idempotence, anti-doublon, annulation tracée), `appointments`.
+- **Fidélité et visites** : `loyalty_programs` (`STAMPS` ou `POINTS`), `loyalty_cards` (jeton de carte long et révocable, points/tampons, `rewards_earned`, `token_revoked_at`), `services` (`price_xaf` entier, `is_haircut`), `visits` (idempotence, anti-doublon, annulation tracée, `card_id`, `stamps_awarded`, `points_awarded`, `reward_earned` via migration `0002`), `appointments`.
 - **Parrainage et récompenses** : `referral_tiers` (`PERCENT` / `AMOUNT` / `FREE_SERVICE`, `max_uses_per_reward`, `validity_days`), `referrals` (statut `PENDING` / qualifié, `qualified_visit_id`), `rewards`, `redemptions`.
 - **WhatsApp et relances (tables prêtes pour les phases 4–5)** : `wa_sessions` (une ligne par salon), `wa_auth_keys` (clés Baileys chiffrées en base), `message_templates` (codes `WELCOME`, `VISIT_THANKS`, `REFERRAL_INVITE`, `REACTIVATION`, variables `{{prenom}}`, `{{salon}}`, `{{lien_carte}}`, etc.), `campaigns`, `outbox_messages` (file d'envoi pour `FOR UPDATE SKIP LOCKED` par le futur worker).
 
@@ -262,6 +262,23 @@ Migrations actuelles :
 | `DELETE` | `/api/v1/salons/{salonId}/clients/{clientId}` | **`MANAGER` uniquement** | Anonymisation irréversible (droit à l'effacement) + retrait des consentements + audit `CLIENT_ANONYMIZED` |
 | `POST` (et autres méthodes) | `/internal/cron/*` | En-tête `x-cron-secret` | Protection active et testée ; **aucun job métier simulé en Phase 1** (401 sans secret, 404 authentifié) |
 | `*` | `/internal/worker/*` | HMAC `x-internal-timestamp` + `x-internal-signature` (skew max 300 s) | Protection HMAC active et testée pour le futur worker ; aucune route métier en Phase 1 |
+| `GET` | `/api/v1/salons/{salonId}/programs` | Staff du salon | Lister les programmes de fidélité du salon |
+| `POST` | `/api/v1/salons/{salonId}/programs` | `MANAGER` du salon | Créer un programme (tampons ou points) |
+| `PATCH` | `/api/v1/salons/{salonId}/programs/{programId}` | `MANAGER` du salon | Modifier un programme de fidélité |
+| `GET` | `/api/v1/salons/{salonId}/catalog/services` | Staff du salon | Lister les prestations (services) du salon |
+| `POST` | `/api/v1/salons/{salonId}/catalog/services` | `MANAGER` du salon | Créer une prestation (prix XAF entier) |
+| `PATCH` | `/api/v1/salons/{salonId}/catalog/services/{serviceId}` | `MANAGER` du salon | Modifier une prestation |
+| `GET` | `/api/v1/salons/{salonId}/clients/{clientId}/cards` | Staff du salon | Lister les cartes de fidélité d'un client |
+| `POST` | `/api/v1/salons/{salonId}/clients/{clientId}/cards` | Staff du salon | Émettre une carte (jeton long, QR code, URL de carte) |
+| `POST` | `/api/v1/salons/{salonId}/clients/{clientId}/cards/{cardId}/rotate-token` | `MANAGER` du salon | Renouveler le jeton de la carte (l'ancien est révoqué) |
+| `POST` | `/api/v1/salons/{salonId}/clients/{clientId}/cards/{cardId}/revoke` | `MANAGER` du salon | Révoquer une carte de fidélité |
+| `POST` | `/api/v1/salons/{salonId}/clients/{clientId}/cards/lookup` | Staff du salon | Résoudre un jeton de carte scanné par le personnel |
+| `GET` | `/api/v1/cards/{publicToken}` | Public (jeton long) | Consulter une carte publique sans mot de passe |
+| `PATCH` | `/api/v1/cards/{publicToken}/consents` | Public (jeton long) | Mettre à jour les consentements service/marketing |
+| `GET` | `/api/v1/cards/{publicToken}/qr` | Public (jeton long) | QR code PNG de la carte publique |
+| `GET` | `/api/v1/salons/{salonId}/visits` | Staff du salon | Lister les visites du salon (filtre client/status, pagination) |
+| `POST` | `/api/v1/salons/{salonId}/visits` | Staff du salon | Valider une visite (idempotente, anti-doublon, crédits fidélité) |
+| `POST` | `/api/v1/salons/{salonId}/visits/{visitId}/cancel` | Staff du salon | Annuler une visite tracée (inversion des crédits) |
 
 Format uniforme des erreurs JSON :
 

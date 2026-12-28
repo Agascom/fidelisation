@@ -11,6 +11,7 @@ import type { AppEnv } from "../../config/env";
 import { createRequireAuth, createRequireSalonScope } from "../../middleware/auth";
 import { validateBody, validateQuery } from "../../middleware/validate";
 import { ClientsService } from "./clients.service";
+import { CardsService } from "../cards/cards.service";
 
 function bodyOf<T>(res: Parameters<RequestHandler>[1]): T {
   return res.locals.validatedBody as T;
@@ -22,7 +23,8 @@ function queryOf<T>(res: Parameters<RequestHandler>[1]): T {
 
 export function createClientsRouter(db: AppDatabase, env: AppEnv): Router {
   const router = Router({ mergeParams: true });
-  const service = new ClientsService(db);
+  const cardsService = new CardsService(db, env);
+  const service = new ClientsService(db, cardsService);
   const requireAuth = createRequireAuth(db, env.JWT_ACCESS_SECRET);
 
   router.use(requireAuth, createRequireSalonScope(db));
@@ -31,12 +33,12 @@ export function createClientsRouter(db: AppDatabase, env: AppEnv): Router {
     try {
       const salonContext = res.locals.salonContext;
       if (!salonContext || !req.auth) throw AppError.unauthorized();
-      const client = await service.create(
+      const { client, cards } = await service.create(
         salonContext.salonId,
         bodyOf<CreateClientInput>(res),
         req.auth.userId
       );
-      res.status(201).json({ client });
+      res.status(201).json({ client, cards });
     } catch (error) {
       next(error);
     }

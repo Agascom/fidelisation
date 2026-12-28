@@ -17,6 +17,10 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
       { name: "Salons" },
       { name: "Clients" },
       { name: "Memberships" },
+      { name: "Programs" },
+      { name: "Catalog" },
+      { name: "Cards" },
+      { name: "Visits" },
     ],
     components: {
       securitySchemes: {
@@ -106,6 +110,84 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             referralCodeUsed: { type: "string" },
             consentService: { type: "boolean", default: true },
             consentMarketing: { type: "boolean", default: false },
+          },
+        },
+        LoyaltyProgram: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            salonId: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            type: { type: "string", enum: ["STAMPS", "POINTS"] },
+            isActive: { type: "boolean" },
+            stampsTarget: { type: ["integer", "null"] },
+            pointsPerVisit: { type: "integer" },
+            pointsPerXafThreshold: { type: ["integer", "null"] },
+            rewardPointsThreshold: { type: ["integer", "null"] },
+            rewardLabel: { type: "string" },
+            minVisitIntervalMinutes: { type: "integer" },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+        },
+        LoyaltyCard: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            salonId: { type: "string", format: "uuid" },
+            clientId: { type: "string", format: "uuid" },
+            programId: { type: "string", format: "uuid" },
+            currentStamps: { type: "integer" },
+            currentPoints: { type: "integer" },
+            rewardsEarned: { type: "integer" },
+            isActive: { type: "boolean" },
+            tokenRotatedAt: { type: "string", format: "date-time" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        Visit: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            clientId: { type: "string", format: "uuid" },
+            programId: { type: "string", format: "uuid" },
+            serviceId: { type: ["string", "null"], format: "uuid" },
+            cardId: { type: ["string", "null"], format: "uuid" },
+            visitedAt: { type: "string", format: "date-time" },
+            amountXaf: { type: ["integer", "null"] },
+            isPaid: { type: "boolean" },
+            status: { type: "string", enum: ["VALIDATED", "CANCELLED"] },
+            stampsAwarded: { type: "integer" },
+            pointsAwarded: { type: "integer" },
+            rewardEarned: { type: "boolean" },
+            source: { type: "string" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        Service: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            salonId: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            priceXaf: { type: "integer" },
+            durationMinutes: { type: ["integer", "null"] },
+            isHaircut: { type: "boolean" },
+            isActive: { type: "boolean" },
+          },
+        },
+        PublicCard: {
+          type: "object",
+          properties: {
+            brandName: { type: "string" },
+            salon: { type: "object" },
+            client: { type: "object" },
+            program: { type: "object" },
+            card: { type: "object" },
+            consents: { type: "object" },
+            visits: { type: "array" },
+            cardUrl: { type: "string" },
+            qrUrl: { type: "string" },
           },
         },
       },
@@ -362,6 +444,346 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             { name: "membershipId", in: "path", required: true, schema: { type: "string" } },
           ],
           responses: { "200": { description: "Membre modifié" } },
+        },
+      },
+      // ---- Programmes de fidélité ----
+      "/api/v1/salons/{salonId}/programs": {
+        get: {
+          tags: ["Programs"],
+          summary: "Lister les programmes de fidélité du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Programmes du salon" } },
+        },
+        post: {
+          tags: ["Programs"],
+          summary: "Créer un programme de fidélité (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "type", "rewardLabel"],
+                  properties: {
+                    name: { type: "string" },
+                    type: { type: "string", enum: ["STAMPS", "POINTS"] },
+                    isActive: { type: "boolean", default: true },
+                    stampsTarget: { type: "integer", minimum: 2 },
+                    pointsPerVisit: { type: "integer", default: 0 },
+                    pointsPerXafThreshold: { type: "integer" },
+                    rewardPointsThreshold: { type: "integer" },
+                    rewardLabel: { type: "string" },
+                    minVisitIntervalMinutes: { type: "integer", default: 120 },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Programme créé" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/programs/{programId}": {
+        patch: {
+          tags: ["Programs"],
+          summary: "Modifier un programme de fidélité (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "programId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    type: { type: "string", enum: ["STAMPS", "POINTS"] },
+                    isActive: { type: "boolean" },
+                    stampsTarget: { type: ["integer", "null"] },
+                    pointsPerVisit: { type: "integer" },
+                    pointsPerXafThreshold: { type: ["integer", "null"] },
+                    rewardPointsThreshold: { type: ["integer", "null"] },
+                    rewardLabel: { type: "string" },
+                    minVisitIntervalMinutes: { type: "integer" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Programme modifié" } },
+        },
+      },
+      // ---- Catalogue de prestations ----
+      "/api/v1/salons/{salonId}/catalog/services": {
+        get: {
+          tags: ["Catalog"],
+          summary: "Lister les prestations du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "includeInactive", in: "query", schema: { type: "string", enum: ["true", "false"] } },
+          ],
+          responses: { "200": { description: "Prestations du salon" } },
+        },
+        post: {
+          tags: ["Catalog"],
+          summary: "Créer une prestation (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "priceXaf"],
+                  properties: {
+                    name: { type: "string" },
+                    priceXaf: { type: "integer" },
+                    durationMinutes: { type: "integer" },
+                    isHaircut: { type: "boolean", default: false },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Prestation créée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/catalog/services/{serviceId}": {
+        patch: {
+          tags: ["Catalog"],
+          summary: "Modifier une prestation (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "serviceId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    priceXaf: { type: "integer" },
+                    durationMinutes: { type: ["integer", "null"] },
+                    isHaircut: { type: "boolean" },
+                    isActive: { type: "boolean" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Prestation modifiée" } },
+        },
+      },
+      // ---- Cartes de fidélité ----
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards": {
+        get: {
+          tags: ["Cards"],
+          summary: "Lister les cartes de fidélité d'un client",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Cartes du client" } },
+        },
+        post: {
+          tags: ["Cards"],
+          summary: "Émettre une carte de fidélité pour un client (retourne le jeton une fois)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["programId"],
+                  properties: {
+                    programId: { type: "string", format: "uuid" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Carte émise" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards/{cardId}/rotate-token": {
+        post: {
+          tags: ["Cards"],
+          summary: "Renouveler le jeton de la carte (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "cardId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Jeton renouvelé" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards/{cardId}/revoke": {
+        post: {
+          tags: ["Cards"],
+          summary: "Révoquer une carte de fidélité (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "cardId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Carte révoquée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/cards/lookup": {
+        post: {
+          tags: ["Cards"],
+          summary: "Résoudre un jeton de carte scanné par le personnel",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["token"],
+                  properties: {
+                    token: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Carte résolue" } },
+        },
+      },
+      // ---- Carte publique (lien jeton, sans mot de passe) ----
+      "/api/v1/cards/{publicToken}": {
+        get: {
+          tags: ["Cards"],
+          summary: "Consulter une carte publique par jeton (sans authentification)",
+          parameters: [{ name: "publicToken", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Carte publique" } },
+        },
+        patch: {
+          tags: ["Cards"],
+          summary: "Mettre à jour les consentements depuis le lien carte",
+          parameters: [{ name: "publicToken", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    serviceOptIn: { type: "boolean" },
+                    marketingOptIn: { type: "boolean" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Consentements mis à jour" } },
+        },
+      },
+      "/api/v1/cards/{publicToken}/qr": {
+        get: {
+          tags: ["Cards"],
+          summary: "QR code PNG de la carte publique",
+          parameters: [{ name: "publicToken", in: "path", required: true, schema: { type: "string" } }],
+          responses: {
+            "200": {
+              description: "Image PNG du QR code",
+              content: { "image/png": { schema: { type: "string", format: "binary" } } },
+            },
+          },
+        },
+      },
+      // ---- Visites ----
+      "/api/v1/salons/{salonId}/visits": {
+        get: {
+          tags: ["Visits"],
+          summary: "Lister les visites du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "query", schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["VALIDATED", "CANCELLED"] } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": { description: "Visites du salon" } },
+        },
+        post: {
+          tags: ["Visits"],
+          summary: "Valider une visite (idempotente, anti-doublon, crédits fidélité)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["clientId", "idempotencyKey"],
+                  properties: {
+                    clientId: { type: "string", format: "uuid" },
+                    programId: { type: "string", format: "uuid" },
+                    cardId: { type: "string", format: "uuid" },
+                    serviceId: { type: "string", format: "uuid" },
+                    visitedAt: { type: "string", format: "date-time" },
+                    amountXaf: { type: "integer" },
+                    isPaid: { type: "boolean", default: true },
+                    idempotencyKey: { type: "string" },
+                    source: { type: "string", enum: ["MANUAL", "QR_SCAN"] },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Visite validée" }, "200": { description: "Visite déjà existante (idempotence)" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/visits/{visitId}/cancel": {
+        post: {
+          tags: ["Visits"],
+          summary: "Annuler une visite tracée (gérant ou employé)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "visitId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["reason"],
+                  properties: {
+                    reason: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Visite annulée" } },
         },
       },
     },

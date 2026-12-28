@@ -8,9 +8,14 @@ import type { AppDatabase } from "../../config/db";
 import { clients, consents, referrals } from "../../db/schema";
 import { randomReferralCode } from "../../utils/crypto";
 import { recordAuditLog } from "../../services/audit.service";
+import { CardsService } from "../cards/cards.service";
+import type { IssuedCardDto } from "../cards/cards.service";
 
 export class ClientsService {
-  public constructor(private readonly db: AppDatabase) {}
+  public constructor(
+    private readonly db: AppDatabase,
+    private readonly cardsService?: CardsService
+  ) {}
 
   /**
    * Création d'un client strictement rattaché au salon de contexte serveur.
@@ -121,7 +126,11 @@ export class ClientsService {
         metadata: { clientNumber: client.clientNumber, hasReferrer: Boolean(referrerClientId) },
       });
 
-      return client;
+      const cards: IssuedCardDto[] = this.cardsService
+        ? await this.cardsService.issueDefaultCardsForClient(tx, salonId, client.id, actorUserId)
+        : [];
+
+      return { client, cards };
     });
   }
 

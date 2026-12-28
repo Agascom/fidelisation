@@ -152,11 +152,11 @@ export default function App() {
                   </p>
                 </>
               )}
-              {card.program.type === "POINTS" && (
+              {card.program.type === "POINTS" ? (
                 <p style={styles.pointsText}>
                   {card.card.currentPoints} points disponibles
-                </>
-              )}
+                </p>
+              ) : null}
               <p style={styles.rewardText}>
                 Récompense : {card.program.rewardLabel}
               </p>
@@ -176,9 +176,7 @@ export default function App() {
                   {card.visits.map((v, i) => (
                     <li key={i} style={styles.visitItem}>
                       <span style={styles.visitDate}>{new Date(v.visitedAt).toLocaleDateString("fr-FR")}</span>
-                      {v.serviceName && (
-                        <span style={styles.visitService}> - {v.serviceName}</span>
-                      )}
+                      {v.serviceName && <span style={styles.visitService}> - {v.serviceName}</span>}
                       {v.amountXaf != null && (
                         <span style={styles.visitAmount}>{v.amountXaf.toLocaleString()} FCFA</span>
                       )}

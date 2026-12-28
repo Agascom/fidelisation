@@ -8,7 +8,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "build": "echo 'wa-worker: pas de build TS (JS pur)'",
+    "build": "echo 'wa-worker: JS pur, aucun build requis'",
     "start": "node dist/server.js",
     "dev": "node src/server.js"
   },

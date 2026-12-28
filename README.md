@@ -14,10 +14,10 @@ Le développement suit strictement le découpage en **6 phases** de `AGENTS.md` 
 |---|---|---|
 | **1** | Monorepo pnpm, schéma Neon Drizzle (22 tables) et migrations versionnées, authentification sécurisée (Argon2id, JWT courts, refresh tokens rotatifs avec révocation de famille), RBAC, isolation multi-salons, gestion super admin (salons + suivi abonnements), gestion gérant (membres du salon), clients de base (création, liste, fiche, consentements, export et anonymisation RGPD), middleware `/internal/cron/*` secret (sans faux jobs), tests unitaires et d'intégration sur vrai PostgreSQL, OpenAPI 3.1, guides de déploiement Neon & Hostinger, bundle de production Hostinger testé | **Livrée — en attente de votre accord pour la Phase 2 (et de vos accès pour l'essai Hostinger réel)** |
 | **2** | Clients complets, programmes de fidélité (tampons / points), cartes web personnelles par lien à jeton long révocable, QR codes, visites (idempotence, anti-doublon, annulation tracée), application mobile Expo de base | Livrée |
-| **3** | Parrainage complet (qualification après 1re visite payée du filleul nouveau client), paliers configurables, récompenses à usage unique | À venir |
-| **4** | Worker WhatsApp (`apps/wa-worker`, Baileys officiel sur VPS / PC dev, jamais sur Hostinger), sessions par salon avec auth chiffrée en PostgreSQL, file `outbox_messages`, messages transactionnels | À venir |
-| **5** | Relances d'inactivité calculées (médiane des visites, 14 jours par défaut), rappels de rendez-vous, campagnes/diffusions protégées et consentements « STOP » | À venir |
-| **6** | Super admin complet, suivi des paiements d'abonnements, statistiques, finitions | À venir |
+| **3** | Parrainage complet (qualification après 1re visite payée du filleul nouveau client), paliers configurables, récompenses à usage unique | Livrée |
+| **4** | Worker WhatsApp (`apps/wa-worker`, Baileys officiel sur VPS / PC dev, jamais sur Hostinger), sessions par salon avec auth chiffrée en PostgreSQL, file `outbox_messages`, messages transactionnels | Livrée |
+| **5** | Relances d'inactivité calculées (médiane des visites, 14 jours par défaut), rappels de rendez-vous, campagnes/diffusions protégées et consentements « STOP » | Livrée |
+| **6** | Super admin complet, suivi des paiements d'abonnements, statistiques, finitions | Livrée |
 
 Les guides de déploiement du **worker (PM2 sur VPS)** et de **génération de l'APK Android** seront écrits respectivement avec les phases **4** et **2**, lorsque ces applications existeront réellement (jamais de faux livrables).
 

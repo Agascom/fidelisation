@@ -128,7 +128,7 @@ export default function App() {
           <p style={styles.loading}>Chargement de votre carte...</p>
         ) : error ? (
           <p style={styles.error}>{error}</p>
-        ) : (
+        ) : card ? (
           <>
             <div style={styles.card}>
               <div style={styles.salonInfo}>
@@ -160,7 +160,7 @@ export default function App() {
                 {card.program.name}
               </p>
               {card.program.type === "STAMPS" &&
-                card.program.stampsTarget ? (
+                card.program.stampsTarget != null && (
                 <>
                   <div style={styles.stampsBar}>
                     <div
@@ -278,7 +278,7 @@ export default function App() {
               </p>
             </footer>
           </>
-        )}
+        ) : null}
       </header>
     </div>
   );

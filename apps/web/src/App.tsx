@@ -64,14 +64,11 @@ export default function App() {
       setLoading(false);
       return;
     }
-    fetch(
-      `${PUBLIC_API_URL}/api/v1/cards/${encodeURIComponent(token)}`,
-      {
-        headers: { Accept: "application/json" },
-      }
-    )
+    fetch(`${PUBLIC_API_URL}/api/v1/cards/${encodeURIComponent(token)}`, {
+      headers: { Accept: "application/json" },
+    })
       .then((r) => {
-        if (!r.ok) throw new Error("Carte introuvable ou révoquée");
+        if (!r.ok) throw new Error("Carte introuvable ou revokee");
         return r.json() as Promise<CardData>;
       })
       .then((data) => {
@@ -104,9 +101,8 @@ export default function App() {
           }),
         }
       );
-      if (!res.ok)
-        throw new Error("Échec de la mise à jour des consentements");
-      alert("Préférences enregistrées.");
+      if (!res.ok) throw new Error("Echec de la mise a jour des consentements");
+      alert("Preferences enregistrees.");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Erreur inconnue");
     }
@@ -138,7 +134,7 @@ export default function App() {
               <div style={styles.salonInfo}>
                 <h2 style={styles.salonName}>{card.salon.name}</h2>
                 <p style={styles.salonAddress}>
-                  {card.salon.address ?? "Adresse non renseignée"}
+                  {card.salon.address ?? "Adresse non renseignee"}
                 </p>
                 <p style={styles.salonPhone}>
                   {card.salon.phoneE164 ?? ""}
@@ -158,7 +154,7 @@ export default function App() {
 
             <div style={styles.program}>
               <h3 style={styles.sectionTitle}>
-                Votre programme de fidélité
+                Votre programme de fidelite
               </h3>
               <p style={styles.programName}>
                 {card.program.name}
@@ -186,22 +182,22 @@ export default function App() {
                 </p>
               ) : null}
               <p style={styles.rewardText}>
-                Récompense : {card.program.rewardLabel}
+                Recompense : {card.program.rewardLabel}
               </p>
               {card.card.rewardsEarned > 0 && (
                 <p style={styles.rewardEarned}>
-                  {card.card.rewardsEarned} récompense(s) disponible(s) !
+                  {card.card.rewardsEarned} recompense(s) disponible(s) !
                 </p>
               )}
             </div>
 
             <div style={styles.visits}>
               <h3 style={styles.sectionTitle}>
-                Dernières visites
+                Dernieres visites
               </h3>
               {card.visits.length === 0 ? (
                 <p style={styles.noVisits}>
-                  Aucune visite enregistrée pour l'instant.
+                  Aucune visite enregistree pour l instant.
                 </p>
               ) : (
                 <ul style={styles.visitList}>
@@ -232,7 +228,7 @@ export default function App() {
                       )}
                       {v.rewardEarned && (
                         <span style={styles.visitReward}>
-                          Récompense gagnée !
+                          Recompense gagnée !
                         </span>
                       )}
                     </li>
@@ -243,7 +239,7 @@ export default function App() {
 
             <div style={styles.consent}>
               <h3 style={styles.sectionTitle}>
-                Vos préférences
+                Vos preferences
               </h3>
               <label style={styles.consentLabel}>
                 <input
@@ -278,7 +274,7 @@ export default function App() {
                 <a href={card.cardUrl}>{card.cardUrl}</a>
               </p>
               <p style={styles.install}>
-                Installez cette page sur votre écran d'accueil (PWA).
+                Installez cette page sur votre ecran d accueil (PWA).
               </p>
             </footer>
           </>
@@ -432,5 +428,3 @@ const styles: Record<string, React.CSSProperties> = {
   },
   install: { marginTop: 4 },
 };
-/ /   R e b u i l d   t r i g g e r  
- 

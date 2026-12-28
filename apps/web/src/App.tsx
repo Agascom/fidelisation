@@ -432,3 +432,5 @@ const styles: Record<string, React.CSSProperties> = {
   },
   install: { marginTop: 4 },
 };
+/ /   R e b u i l d   t r i g g e r  
+ 

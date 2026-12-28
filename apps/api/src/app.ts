@@ -17,6 +17,8 @@ import { createClientCardsRouter } from "./modules/cards/cards.routes";
 import { createStaffCardLookupRouter } from "./modules/cards/cards.routes";
 import { createPublicCardsRouter } from "./modules/cards/cards.routes";
 import { createVisitsRouter } from "./modules/visits/visits.routes";
+import { createReferralsRouter } from "./modules/referrals/referrals.routes";
+import { createRedemptionsRouter } from "./modules/redemptions/redemptions.routes";
 import { createHealthRouter } from "./modules/health/health.routes";
 import { createOpenApiDocument } from "./openapi/openapi";
 
@@ -133,6 +135,8 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   );
   app.use("/api/v1/cards", createPublicCardsRouter(db, env));
   app.use("/api/v1/salons/:salonId/visits", createVisitsRouter(db, env));
+  app.use("/api/v1/salons/:salonId/referrals", createReferralsRouter(db, env));
+  app.use("/api/v1/salons/:salonId/redemptions", createRedemptionsRouter(db, env));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

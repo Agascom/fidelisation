@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { AppError, type CreateVisitInput, type VisitListQuery } from "@fideli/shared";
 import type { AppDatabase } from "../../config/db";
-import { clients, loyaltyCards, loyaltyPrograms, services, visits } from "../../db/schema";
+import { clients, loyaltyCards, loyaltyPrograms, referrals, referralTiers, rewards, services, visits } from "../../db/schema";
 import { recordAuditLog } from "../../services/audit.service";
 import { CardsService } from "../cards/cards.service";
 
@@ -75,6 +75,21 @@ export class VisitsService {
       if (!client || client.status !== "ACTIVE") {
         throw AppError.notFound("CLIENT_NOT_FOUND", "Client actif introuvable dans ce salon.");
       }
+
+      // Première visite payée du client (nécessaire pour qualifier un parrainage)
+      const priorPaidVisits = await tx
+        .select({ id: visits.id })
+        .from(visits)
+        .where(
+          and(
+            eq(visits.salonId, salonId),
+            eq(visits.clientId, client.id),
+            eq(visits.status, "VALIDATED"),
+            eq(visits.isPaid, true)
+          )
+        )
+        .limit(1);
+      const isFirstPaidVisit = !priorPaidVisits[0];
 
       // 3. Résolution de la carte et du programme
       let card: typeof loyaltyCards.$inferSelect | null = null;
@@ -294,6 +309,116 @@ export class VisitsService {
           entityId: card.id,
           metadata: { clientId: client.id, programId: program.id, rewardLabel: program.rewardLabel },
         });
+      }
+
+      // 6. Qualification du parrainage : première visite payée du filleul
+      if (isFirstPaidVisit && client.referredByClientId) {
+        const referralRows = await tx
+          .select()
+          .from(referrals)
+          .where(
+            and(
+              eq(referrals.salonId, salonId),
+              eq(referrals.referredClientId, client.id),
+              eq(referrals.referrerClientId, client.referredByClientId)
+            )
+          )
+          .limit(1);
+        const referral = referralRows[0];
+        if (referral && referral.status === "PENDING") {
+          const now = new Date();
+          const updatedReferral = await tx
+            .update(referrals)
+            .set({
+              status: "QUALIFIED",
+              qualifiedVisitId: visit.id,
+              qualifiedAt: now,
+              updatedAt: now,
+            })
+            .where(eq(referrals.id, referral.id))
+            .returning();
+
+          // Compter les filleuls qualifiés du parrain
+          const qualifiedCountRows = await tx
+            .select({ count: sql<number>`count(*)::int` })
+            .from(referrals)
+            .where(
+              and(
+                eq(referrals.salonId, salonId),
+                eq(referrals.referrerClientId, client.referredByClientId),
+                eq(referrals.status, "QUALIFIED")
+              )
+            );
+          const qualifiedCount = Number(qualifiedCountRows[0]?.count ?? 0);
+
+          // Trouver le palier exactement atteint par ce nouveau filleul
+          const tierRows = await tx
+            .select()
+            .from(referralTiers)
+            .where(
+              and(
+                eq(referralTiers.salonId, salonId),
+                eq(referralTiers.isActive, true),
+                eq(referralTiers.validatedReferralsRequired, qualifiedCount)
+              )
+            )
+            .limit(1);
+          const tier = tierRows[0];
+          if (tier) {
+            // Émettre une récompense au parrain (idempotente via l'index unique source)
+            const benefitType = tier.benefitType as "PERCENT" | "AMOUNT" | "FREE_SERVICE";
+            const label = `Parrainage : ${tier.validatedReferralsRequired} filleul(s) validé(s)`;
+            const expiresAt = tier.validityDays ? new Date(Date.now() + tier.validityDays * 24 * 60 * 60 * 1000) : null;
+            const insertedReward = await tx
+              .insert(rewards)
+              .values({
+                salonId,
+                clientId: client.referredByClientId,
+                sourceType: "REFERRAL_TIER",
+                sourceId: tier.id,
+                label,
+                benefitType,
+                benefitValue: tier.benefitValue,
+                serviceScope: tier.serviceScope,
+                serviceIdsJson: tier.serviceIdsJson ?? null,
+                status: "AVAILABLE",
+                remainingUses: tier.maxUsesPerReward,
+                expiresAt,
+              })
+              .onConflictDoNothing()
+              .returning();
+            if (insertedReward[0]) {
+              await recordAuditLog(tx, {
+                salonId,
+                actorUserId,
+                action: "LOYALTY_REWARD_ISSUED",
+                entityType: "reward",
+                entityId: insertedReward[0].id,
+                metadata: {
+                  referrerClientId: client.referredByClientId,
+                  referredClientId: client.id,
+                  tierId: tier.id,
+                  benefitType,
+                  benefitValue: tier.benefitValue,
+                },
+              });
+            }
+          }
+
+          await recordAuditLog(tx, {
+            salonId,
+            actorUserId,
+            action: "REFERRAL_QUALIFIED",
+            entityType: "referral",
+            entityId: referral.id,
+            metadata: {
+              referrerClientId: client.referredByClientId,
+              referredClientId: client.id,
+              visitId: visit.id,
+              qualifiedCount,
+            },
+          });
+        }
       }
 
       return { visit, card, program, client, rewardEarned, idempotentReplay: false };

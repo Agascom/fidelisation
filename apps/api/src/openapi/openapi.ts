@@ -21,6 +21,8 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
       { name: "Catalog" },
       { name: "Cards" },
       { name: "Visits" },
+      { name: "Referrals" },
+      { name: "Redemptions" },
     ],
     components: {
       securitySchemes: {
@@ -188,6 +190,70 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             visits: { type: "array" },
             cardUrl: { type: "string" },
             qrUrl: { type: "string" },
+          },
+        },
+        ReferralTier: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            salonId: { type: "string", format: "uuid" },
+            validatedReferralsRequired: { type: "integer" },
+            benefitType: { type: "string", enum: ["PERCENT", "AMOUNT", "FREE_SERVICE"] },
+            benefitValue: { type: "integer" },
+            serviceScope: { type: "string" },
+            serviceIdsJson: { type: ["array", "null"], items: { type: "string", format: "uuid" } },
+            maxUsesPerReward: { type: "integer" },
+            validityDays: { type: "integer" },
+            isActive: { type: "boolean" },
+            sortOrder: { type: "integer" },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+        },
+        Referral: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            referrerClientId: { type: "string", format: "uuid" },
+            referredClientId: { type: "string", format: "uuid" },
+            status: { type: "string", enum: ["PENDING", "QUALIFIED", "REJECTED"] },
+            qualifiedVisitId: { type: ["string", "null"], format: "uuid" },
+            qualifiedAt: { type: ["string", "null"], format: "date-time" },
+            rejectionReason: { type: ["string", "null"] },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+        },
+        Reward: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            clientId: { type: "string", format: "uuid" },
+            sourceType: { type: "string", enum: ["LOYALTY", "REFERRAL_TIER", "REFERRAL_WELCOME"] },
+            sourceId: { type: ["string", "null"] },
+            label: { type: "string" },
+            benefitType: { type: "string", enum: ["PERCENT", "AMOUNT", "FREE_SERVICE"] },
+            benefitValue: { type: "integer" },
+            serviceScope: { type: "string" },
+            serviceIdsJson: { type: ["array", "null"], items: { type: "string", format: "uuid" } },
+            status: { type: "string", enum: ["AVAILABLE", "USED", "EXPIRED", "CANCELLED"] },
+            remainingUses: { type: "integer" },
+            expiresAt: { type: ["string", "null"], format: "date-time" },
+            issuedAt: { type: "string", format: "date-time" },
+          },
+        },
+        Redemption: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            rewardId: { type: "string", format: "uuid" },
+            clientId: { type: "string", format: "uuid" },
+            visitId: { type: ["string", "null"], format: "uuid" },
+            redeemedByMembershipId: { type: ["string", "null"], format: "uuid" },
+            redeemedAt: { type: "string", format: "date-time" },
+            amountBeforeXaf: { type: "integer" },
+            discountXaf: { type: "integer" },
+            amountAfterXaf: { type: "integer" },
           },
         },
       },
@@ -784,6 +850,143 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             },
           },
           responses: { "200": { description: "Visite annulée" } },
+        },
+      },
+      // ---- Parrainage ----
+      "/api/v1/salons/{salonId}/referrals": {
+        get: {
+          tags: ["Referrals"],
+          summary: "Lister les parrainages du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["PENDING", "QUALIFIED", "REJECTED"] } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": { description: "Parrainages du salon" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/referrals/tiers": {
+        get: {
+          tags: ["Referrals"],
+          summary: "Lister les paliers de parrainage actifs",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Paliers de parrainage" } },
+        },
+        post: {
+          tags: ["Referrals"],
+          summary: "Créer un palier de parrainage (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["validatedReferralsRequired", "benefitType", "benefitValue", "rewardLabel"],
+                  properties: {
+                    validatedReferralsRequired: { type: "integer" },
+                    benefitType: { type: "string", enum: ["PERCENT", "AMOUNT", "FREE_SERVICE"] },
+                    benefitValue: { type: "integer" },
+                    serviceScope: { type: "string" },
+                    serviceIdsJson: { type: "array", items: { type: "string", format: "uuid" } },
+                    maxUsesPerReward: { type: "integer" },
+                    validityDays: { type: "integer" },
+                    isActive: { type: "boolean" },
+                    sortOrder: { type: "integer" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Palier créé" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/referrals/tiers/{tierId}": {
+        patch: {
+          tags: ["Referrals"],
+          summary: "Modifier un palier de parrainage (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "tierId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    validatedReferralsRequired: { type: "integer" },
+                    benefitType: { type: "string", enum: ["PERCENT", "AMOUNT", "FREE_SERVICE"] },
+                    benefitValue: { type: "integer" },
+                    serviceScope: { type: "string" },
+                    serviceIdsJson: { type: "array", items: { type: "string", format: "uuid" } },
+                    maxUsesPerReward: { type: "integer" },
+                    validityDays: { type: "integer" },
+                    isActive: { type: "boolean" },
+                    sortOrder: { type: "integer" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Palier modifié" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/referrals/clients/{clientId}/progress": {
+        get: {
+          tags: ["Referrals"],
+          summary: "Progression de parrainage d'un client (filleuls validés, prochain palier)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Progression de parrainage" } },
+        },
+      },
+      // ---- Utilisation de récompenses ----
+      "/api/v1/salons/{salonId}/redemptions": {
+        post: {
+          tags: ["Redemptions"],
+          summary: "Utiliser une récompense sur une visite (idempotente, pas de cumul)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["rewardId", "amountBeforeXaf", "idempotencyKey"],
+                  properties: {
+                    rewardId: { type: "string", format: "uuid" },
+                    visitId: { type: "string", format: "uuid" },
+                    amountBeforeXaf: { type: "integer" },
+                    idempotencyKey: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Remise appliquée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/redemptions/clients/{clientId}/rewards": {
+        get: {
+          tags: ["Redemptions"],
+          summary: "Lister les récompenses disponibles d'un client",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Récompenses disponibles" } },
         },
       },
     },

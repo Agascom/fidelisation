@@ -8,4 +8,5 @@ export * from "./schemas/client.schema";
 export * from "./schemas/loyalty.schema";
 export * from "./schemas/service.schema";
 export * from "./schemas/visit.schema";
+export * from "./schemas/referral.schema";
 export * from "./types";

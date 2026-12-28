@@ -488,6 +488,15 @@ describe("Isolation multi-salons et contrôle des rôles (RBAC)", () => {
       "/api/v1/salons/{salonId}/referrals/clients/{clientId}/progress": ["get"],
       "/api/v1/salons/{salonId}/referrals/tiers": ["get", "post"],
       "/api/v1/salons/{salonId}/referrals/tiers/{tierId}": ["patch"],
+      // Phase 5
+      "/api/v1/salons/{salonId}/appointments": ["get", "post"],
+      "/api/v1/salons/{salonId}/appointments/{appointmentId}/status": ["patch"],
+      "/api/v1/salons/{salonId}/campaigns": ["get", "post"],
+      "/api/v1/salons/{salonId}/campaigns/{campaignId}/confirm": ["post"],
+      "/api/v1/salons/{salonId}/campaigns/{campaignId}/execute": ["post"],
+      // Phase 6
+      "/api/v1/admin/stats/global": ["get"],
+      "/api/v1/admin/stats/bysalon": ["get"],
     };
 
     expect(Object.keys(spec.body.paths).sort()).toEqual(Object.keys(expectedPaths).sort());

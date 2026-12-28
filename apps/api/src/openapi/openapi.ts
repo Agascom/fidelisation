@@ -23,6 +23,9 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
       { name: "Visits" },
       { name: "Referrals" },
       { name: "Redemptions" },
+      { name: "Appointments" },
+      { name: "Campaigns" },
+      { name: "AdminStats" },
     ],
     components: {
       securitySchemes: {
@@ -987,6 +990,153 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             { name: "clientId", in: "path", required: true, schema: { type: "string" } },
           ],
           responses: { "200": { description: "Récompenses disponibles" } },
+        },
+      },
+      // ---- Rendez-vous (Phase 5) ----
+      "/api/v1/salons/{salonId}/appointments": {
+        get: {
+          tags: ["Appointments"],
+          summary: "Lister les rendez-vous du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "query", schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["BOOKED", "CONFIRMED", "CANCELLED", "DONE", "NO_SHOW"] } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": { description: "Rendez-vous du salon" } },
+        },
+        post: {
+          tags: ["Appointments"],
+          summary: "Créer un rendez-vous",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["clientId", "startsAt"],
+                  properties: {
+                    clientId: { type: "string", format: "uuid" },
+                    serviceId: { type: "string", format: "uuid" },
+                    startsAt: { type: "string", format: "date-time" },
+                    endsAt: { type: "string", format: "date-time" },
+                    notes: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Rendez-vous créé" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/appointments/{appointmentId}/status": {
+        patch: {
+          tags: ["Appointments"],
+          summary: "Modifier le statut d'un rendez-vous",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "appointmentId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["status"],
+                  properties: {
+                    status: { type: "string", enum: ["BOOKED", "CONFIRMED", "CANCELLED", "DONE", "NO_SHOW"] },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Statut modifié" } },
+        },
+      },
+      // ---- Campagnes / diffusions (Phase 5) ----
+      "/api/v1/salons/{salonId}/campaigns": {
+        get: {
+          tags: ["Campaigns"],
+          summary: "Lister les campagnes du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["DRAFT", "PREVIEW", "RUNNING", "PAUSED", "DONE", "CANCELLED"] } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": { description: "Campagnes du salon" } },
+        },
+        post: {
+          tags: ["Campaigns"],
+          summary: "Créer une campagne (diffusion WhatsApp)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "bodyFr"],
+                  properties: {
+                    name: { type: "string" },
+                    type: { type: "string", enum: ["SERVICE", "MARKETING"] },
+                    bodyFr: { type: "string" },
+                    scheduledAt: { type: "string", format: "date-time" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Campagne créée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/campaigns/{campaignId}/confirm": {
+        post: {
+          tags: ["Campaigns"],
+          summary: "Confirmer une campagne (passe en PREVIEW)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "campaignId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Campagne confirmée" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/campaigns/{campaignId}/execute": {
+        post: {
+          tags: ["Campaigns"],
+          summary: "Exécuter une campagne (file d'envoi outbox)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "campaignId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Campagne exécutée" } },
+        },
+      },
+      // ---- Statistiques super admin (Phase 6) ----
+      "/api/v1/admin/stats/global": {
+        get: {
+          tags: ["AdminStats"],
+          summary: "Statistiques globales de la plateforme (super admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Statistiques globales" } },
+        },
+      },
+      "/api/v1/admin/stats/bysalon": {
+        get: {
+          tags: ["AdminStats"],
+          summary: "Statistiques par salon (super admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Statistiques par salon" } },
         },
       },
     },

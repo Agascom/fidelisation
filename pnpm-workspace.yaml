@@ -1,0 +1,14 @@
+packages:
+  - "packages/*"
+  - "apps/api"
+  - "apps/wa-worker"
+  - "apps/web"
+  - "apps/mobile"
+
+allowBuilds:
+  argon2: true
+  esbuild: true
+  embedded-postgres: true
+  "@embedded-postgres/windows-x64": true
+
+strictDepBuilds: true

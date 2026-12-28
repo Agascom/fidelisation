@@ -1,0 +1,25 @@
+{
+  "name": "fideli-salon",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FideliSalon - Plateforme SaaS de fidélité, parrainage et relance WhatsApp pour salons",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @fideli/shared build && pnpm --filter @fideli/api build",
+    "typecheck": "pnpm --filter @fideli/shared build && pnpm -r --if-present typecheck",
+    "test": "pnpm --filter @fideli/shared build && pnpm -r --if-present test",
+    "dev:api": "pnpm --filter @fideli/shared build && pnpm --filter @fideli/api dev",
+    "start:api": "pnpm --filter @fideli/api start",
+    "db:generate": "pnpm --filter @fideli/api db:generate",
+    "db:migrate": "pnpm --filter @fideli/api db:migrate",
+    "db:seed": "pnpm --filter @fideli/api db:seed",
+    "bundle:hostinger": "node scripts/build-hostinger-bundle.cjs"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

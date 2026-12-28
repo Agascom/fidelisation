@@ -1,0 +1,51 @@
+{
+  "name": "@fideli/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/server.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "prebuild": "pnpm --filter @fideli/shared build",
+    "build": "tsc -p tsconfig.json && node scripts/copy-migrations.cjs",
+    "start": "node dist/server.js",
+    "dev": "pnpm --filter @fideli/shared build && tsx watch src/server.ts",
+    "typecheck": "pnpm --filter @fideli/shared build && tsc -p tsconfig.test.json",
+    "pretest": "pnpm --filter @fideli/shared build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate --config drizzle.config.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed/seed.ts",
+    "migrate:run": "node dist/db/migrate.js",
+    "seed:run": "node dist/db/seed/seed.js"
+  },
+  "dependencies": {
+    "@fideli/shared": "workspace:*",
+    "argon2": "0.45.3",
+    "cors": "2.8.6",
+    "dotenv": "18.0.10",
+    "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
+    "jsonwebtoken": "9.0.3",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/express-serve-static-core": "5.1.5",
+    "@types/jsonwebtoken": "9.0.10",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "drizzle-kit": "0.31.11",
+    "embedded-postgres": "17.12.0-beta.19",
+    "supertest": "7.3.2",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

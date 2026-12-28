@@ -19,6 +19,7 @@ Le développement suit strictement le découpage en **6 phases** de `AGENTS.md` 
 | **5** | Relances d'inactivité calculées (médiane des visites, 14 jours par défaut), rappels de rendez-vous, campagnes/diffusions protégées et consentements « STOP » | Livrée |
 | **6** | Super admin complet, suivi des paiements d'abonnements, statistiques, finitions | Livrée |
 | **7** | Relances configurables (intervalle par salon/client), chatbot IA confirmation rendez-vous (OUI/NON/REPORTER via WhatsApp) | Livrée |
+| **8** | Abonnements & suivi des paiements (plan, statut, montant XAF), statistiques détaillées (CA, top services/clients, taux de rétention) | Livrée |
 
 Les guides de déploiement du **worker (PM2 sur VPS)** et de **génération de l'APK Android** seront écrits respectivement avec les phases **4** et **2**, lorsque ces applications existeront réellement (jamais de faux livrables).
 

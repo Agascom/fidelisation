@@ -28,6 +28,8 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
       { name: "AdminStats" },
       { name: "Relances" },
       { name: "IaConfirmation" },
+      { name: "Subscriptions" },
+      { name: "Stats" },
     ],
     components: {
       securitySchemes: {
@@ -259,6 +261,33 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             amountBeforeXaf: { type: "integer" },
             discountXaf: { type: "integer" },
             amountAfterXaf: { type: "integer" },
+          },
+        },
+        Subscription: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            salonId: { type: "string", format: "uuid" },
+            planCode: { type: "string" },
+            status: { type: "string", enum: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
+            periodStart: { type: "string", format: "date-time" },
+            periodEnd: { type: ["string", "null"], format: "date-time" },
+            amountXaf: { type: "integer" },
+            paymentMethodManual: { type: ["string", "null"] },
+            notes: { type: ["string", "null"] },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+        },
+        StatsSummary: {
+          type: "object",
+          properties: {
+            salons: { type: "integer" },
+            clients: { type: "integer" },
+            staff: { type: "integer" },
+            visits: { type: "integer" },
+            revenueXaf: { type: "integer" },
+            activeSubscriptions: { type: "integer" },
           },
         },
       },
@@ -1305,6 +1334,99 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             { name: "clientId", in: "query", schema: { type: "string" } },
           ],
           responses: { "200": { description: "Conversations IA" } },
+        },
+      },
+      // ---- Abonnements (Phase 8) ----
+      "/api/v1/salons/{salonId}/subscription": {
+        get: {
+          tags: ["Subscriptions"],
+          summary: "Détail de l'abonnement du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Abonnement" } },
+        },
+        post: {
+          tags: ["Subscriptions"],
+          summary: "Créer un abonnement pour le salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["planCode"],
+                  properties: {
+                    planCode: { type: "string" },
+                    status: { type: "string", enum: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
+                    periodStart: { type: "string", format: "date-time" },
+                    periodEnd: { type: "string", format: "date-time" },
+                    amountXaf: { type: "integer" },
+                    paymentMethodManual: { type: "string" },
+                    notes: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Abonnement créé" } },
+        },
+        patch: {
+          tags: ["Subscriptions"],
+          summary: "Modifier l'abonnement du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    planCode: { type: "string" },
+                    status: { type: "string", enum: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
+                    periodStart: { type: "string", format: "date-time" },
+                    periodEnd: { type: "string", format: "date-time" },
+                    amountXaf: { type: "integer" },
+                    paymentMethodManual: { type: "string" },
+                    notes: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Abonnement modifié" } },
+        },
+      },
+      // ---- Statistiques détaillées (Phase 8) ----
+      "/api/v1/stats/admin/detailed": {
+        get: {
+          tags: ["Stats"],
+          summary: "Statistiques globales de la plateforme (super admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Statistiques globales" } },
+        },
+      },
+      "/api/v1/stats/admin/bysalon": {
+        get: {
+          tags: ["Stats"],
+          summary: "Statistiques par salon (super admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Statistiques par salon" } },
+        },
+      },
+      "/api/v1/stats/{salonId}": {
+        get: {
+          tags: ["Stats"],
+          summary: "Statistiques détaillées d'un salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "dateDebut", in: "query", schema: { type: "string", format: "date-time" } },
+            { name: "dateFin", in: "query", schema: { type: "string", format: "date-time" } },
+          ],
+          responses: { "200": { description: "Statistiques détaillées" } },
         },
       },
     },

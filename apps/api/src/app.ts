@@ -21,6 +21,8 @@ import { createReferralsRouter } from "./modules/referrals/referrals.routes";
 import { createRedemptionsRouter } from "./modules/redemptions/redemptions.routes";
 import { createRelancesRouter } from "./modules/relances/relances.routes";
 import { createIaConfirmationRouter } from "./modules/ia-confirmation/ia.routes";
+import { createSubscriptionsRouter } from "./modules/subscriptions/subscriptions.routes";
+import { createStatsRouter } from "./modules/stats/stats.routes";
 import { createAppointmentsRouter } from "./modules/appointments/appointments.routes";
 import { createCampaignsRouter } from "./modules/campaigns/campaigns.routes";
 import { createAdminStatsRouter } from "./modules/admin-stats/admin-stats.routes";
@@ -587,6 +589,8 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   app.use("/api/v1/salons/:salonId/campaigns", createCampaignsRouter(db, env));
   app.use("/api/v1/salons/:salonId/relances", createRelancesRouter(db, env));
   app.use("/api/v1/salons/:salonId/ia-confirmation", createIaConfirmationRouter(db, env));
+  app.use("/api/v1/salons/:salonId/subscription", createSubscriptionsRouter(db, env));
+  app.use("/api/v1/stats", createStatsRouter(db, env));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

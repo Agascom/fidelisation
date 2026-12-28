@@ -13,4 +13,6 @@ export * from "./schemas/appointment.schema";
 export * from "./schemas/campaign.schema";
 export * from "./schemas/relance.schema";
 export * from "./schemas/ia.schema";
+export * from "./schemas/subscription.schema";
+export * from "./schemas/stats.schema";
 export * from "./types";

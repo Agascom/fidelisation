@@ -18,6 +18,7 @@ Le développement suit strictement le découpage en **6 phases** de `AGENTS.md` 
 | **4** | Worker WhatsApp (`apps/wa-worker`, Baileys officiel sur VPS / PC dev, jamais sur Hostinger), une session par salon, appairage par code à 8 chiffres (WhatsApp > Appareils liés > Lier un appareil), auth chiffrée en PostgreSQL, file `outbox_messages`, messages transactionnels | Livrée |
 | **5** | Relances d'inactivité calculées (médiane des visites, 14 jours par défaut), rappels de rendez-vous, campagnes/diffusions protégées et consentements « STOP » | Livrée |
 | **6** | Super admin complet, suivi des paiements d'abonnements, statistiques, finitions | Livrée |
+| **7** | Relances configurables (intervalle par salon/client), chatbot IA confirmation rendez-vous (OUI/NON/REPORTER via WhatsApp) | Livrée |
 
 Les guides de déploiement du **worker (PM2 sur VPS)** et de **génération de l'APK Android** seront écrits respectivement avec les phases **4** et **2**, lorsque ces applications existeront réellement (jamais de faux livrables).
 

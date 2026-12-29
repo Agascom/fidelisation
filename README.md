@@ -128,6 +128,8 @@ Pour un démarrage **local avec une base Neon de développement**, remplissez da
 | `pnpm dev:api` | Build de `shared` puis démarre l'API en mode rechargement à chaud (`tsx watch src/server.ts`) sur `PORT` (défaut 3000) |
 | `pnpm start:api` | Démarre l'API compilée (`node dist/server.js` — exige `pnpm build` au préalable) |
 | `pnpm bundle:hostinger` | Génère le bundle autonome de production `release/hostinger-api` prêt à être envoyé sur Hostinger (via `npm`, sans `workspace:*`) |
+| `pnpm --filter @fideli/web dev` | Démarre la carte client PWA et la console Super Admin en développement (Vite, `http://localhost:5173`) |
+| `pnpm --filter @fideli/web build` | Vérifie les types puis construit le frontend (dossier `apps/web/dist`) |
 
 Commandes équivalentes directement dans `apps/api` (scripts de `apps/api/package.json`) :
 
@@ -147,6 +149,28 @@ Une fois `pnpm dev:api` ou `pnpm start:api` lancé :
 - Santé base de données (readiness, réveille Neon si besoin) : <http://localhost:3000/health/db>
 - Document OpenAPI 3.1 : <http://localhost:3000/openapi.json>
 - Interface de documentation ReDoc : <http://localhost:3000/docs>
+
+### 6. Application web : carte client PWA et console Super Admin
+
+L'application React de `apps/web` regroupe les deux interfaces, routées par le hash de l'URL (aucune configuration serveur supplémentaire) :
+
+- **Carte client PWA** (route par défaut) : `http://localhost:5173/` ou `http://localhost:5173/?token=<jeton>`.
+- **Console Super Admin** : `http://localhost:5173/#admin` (connexion avec un compte `isSuperAdmin`).
+
+La console Super Admin permet de gérer **tous les endpoints de l'API** :
+
+| Vue | Hash | Contenu |
+|---|---|---|
+| Vue d'ensemble | `#admin` | Statistiques globales (`GET /api/v1/admin/stats/global`) et classement par salon (`GET /api/v1/admin/stats/bysalon`) |
+| Salons | `#admin/salons` | Liste paginée, recherche, création de salon avec gérant, édition, suspension/réactivation (`/api/v1/admin/salons*`) |
+| Espace salon | `#admin/salons/<salonId>/<onglet>` | Vue d'ensemble, clients (export RGPD, anonymisation), équipe, programmes, catalogue, cartes (émission, rotation de jeton, révocation, recherche), visites, parrainage, récompenses, rendez-vous, campagnes, relances, confirmation IA, abonnement (suivi manuel `PUT /api/v1/admin/salons/:id/subscription`), statistiques |
+| Explorateur d'API | `#admin/api` | Tous les endpoints publiés par `/openapi.json`, filtres par groupe, paramètres de chemin, query string, corps JSON généré depuis les schémas et exécution réelle authentifiée |
+| Mon compte | `#admin/account` | Profil (`GET /auth/me`), changement de mot de passe, déconnexion simple ou de toutes les sessions |
+| Système | `#admin/system` | État de `/health` et `/health/db`, liens vers `/docs` et `/openapi.json` |
+
+- URL de l'API côté frontend : variable `VITE_PUBLIC_API_URL` (défaut `http://localhost:3000`), à définir au build (`apps/web/.env.production` ou variables d'environnement du build).
+- Authentification : `POST /api/v1/auth/login` (jeton d'accès court + refresh token rotatif stocké dans `localStorage`, rafraîchissement automatique sur `401`, déconnexion propre si la session est révoquée).
+- Les comptes non super admin connectés sur `#admin` voient un écran « Accès refusé » ; les routes `/api/v1/admin/*` restent de toute façon protégées côté serveur.
 
 ---
 

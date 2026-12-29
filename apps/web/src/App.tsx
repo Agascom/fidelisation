@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import AdminApp from "./admin/AdminApp";
 
 const PUBLIC_API_URL =
   import.meta.env.VITE_PUBLIC_API_URL ?? "http://localhost:3000";
@@ -28,7 +29,24 @@ interface CardData {
   visits: CardVisit[];
 }
 
+/**
+ * Point d'entrée : `#admin...` ouvre la console Super Admin,
+ * tout le reste affiche la carte de fidélité client (PWA).
+ */
 export default function App() {
+  const [isAdmin, setIsAdmin] = useState(() => window.location.hash.startsWith("#admin"));
+
+  useEffect(() => {
+    const onHashChange = () => setIsAdmin(window.location.hash.startsWith("#admin"));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  if (isAdmin) return <AdminApp />;
+  return <CardApp />;
+}
+
+function CardApp() {
   const [token, setToken] = useState("");
   const [card, setCard] = useState<CardData | null>(null);
   const [loading, setLoading] = useState(false);

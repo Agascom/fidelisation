@@ -103,7 +103,8 @@ export function createStaffCardLookupRouter(db: AppDatabase, env: AppEnv): Route
 
   router.use(requireAuth, createRequireSalonScope(db));
 
-  router.post("/lookup", validateBody(cardTokenLookupSchema), async (req, res, next) => {
+  // Monté sur `/api/v1/salons/:salonId/clients/:clientId/cards/lookup` (voir app.ts).
+  router.post("/", validateBody(cardTokenLookupSchema), async (req, res, next) => {
     try {
       const salonContext = res.locals.salonContext;
       if (!salonContext) throw AppError.forbidden();

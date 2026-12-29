@@ -3,9 +3,11 @@ import {
   changePasswordSchema,
   loginSchema,
   refreshTokenSchema,
+  setupSuperAdminSchema,
   type ChangePasswordInput,
   type LoginInput,
   type RefreshTokenInput,
+  type SetupSuperAdminInput,
 } from "@fideli/shared";
 import type { AppDatabase } from "../../config/db";
 import type { AppEnv } from "../../config/env";
@@ -23,6 +25,35 @@ export function createAuthRouter(db: AppDatabase, env: AppEnv): Router {
   const router = Router();
   const service = new AuthService(db, env);
   const requireAuth = createRequireAuth(db, env.JWT_ACCESS_SECRET);
+
+  router.get("/setup-status", async (_req, res, next) => {
+    try {
+      res.status(200).json(await service.getSetupStatus());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post(
+    "/setup",
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 10, keyPrefix: "auth_setup" }),
+    validateBody(setupSuperAdminSchema),
+    async (req, res, next) => {
+      try {
+        const body = getValidatedBody<SetupSuperAdminInput>(res);
+        const deviceLabel = req.get("x-device-name") ?? undefined;
+        const result = await service.setupFirstSuperAdmin({
+          fullName: body.fullName,
+          email: body.email,
+          password: body.password,
+          ...(deviceLabel ? { deviceLabel } : {}),
+        });
+        res.status(201).json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
 
   router.post(
     "/login",

@@ -19,8 +19,10 @@
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed/seed.ts",
+    "superadmin": "tsx src/scripts/superadmin.ts",
     "migrate:run": "node dist/db/migrate.js",
-    "seed:run": "node dist/db/seed/seed.js"
+    "seed:run": "node dist/db/seed/seed.js",
+    "superadmin:run": "node dist/scripts/superadmin.js"
   },
   "dependencies": {
     "@fideli/shared": "workspace:*",

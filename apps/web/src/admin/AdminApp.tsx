@@ -46,9 +46,8 @@ export function parseAdminHash(hash: string): ParsedAdminRoute {
 const NAV_ITEMS: Array<{ view: AdminView; label: string; hash: string }> = [
   { view: "overview", label: "Vue d'ensemble", hash: "#admin" },
   { view: "salons", label: "Salons", hash: "#admin/salons" },
-  { view: "api", label: "Explorateur d'API", hash: "#admin/api" },
   { view: "account", label: "Mon compte", hash: "#admin/account" },
-  { view: "system", label: "Système", hash: "#admin/system" },
+  { view: "system", label: "Système & API", hash: "#admin/system" },
 ];
 
 function NotSuperAdminScreen({ user }: { user: AuthUser }): ReactNode {
@@ -94,7 +93,8 @@ export default function AdminApp(): ReactNode {
   if (!user.isSuperAdmin) return <NotSuperAdminScreen user={user} />;
 
   const route = parseAdminHash(hash);
-  const activeNav: AdminView = route.view === "salon" ? "salons" : route.view;
+  const activeNav: AdminView =
+    route.view === "salon" ? "salons" : route.view === "api" ? "system" : route.view;
   const currentNavLabel = NAV_ITEMS.find((item) => item.view === activeNav)?.label ?? "Super Admin";
 
   const renderRoute = (): ReactNode => {

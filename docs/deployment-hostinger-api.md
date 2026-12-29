@@ -325,6 +325,23 @@ Vous obtiendrez en sortie les UUID des 2 salons créés, l'email du super admin 
 
 > **Rappel** : le seed est idempotent et **n'écrase jamais le mot de passe** d'un utilisateur déjà existant. Vous pouvez donc changer ensuite les mots de passe via l'API sans risque de les perdre lors d'un futur passage du seed.
 
+### 6.3 — Super administrateur sans seed (recommandé en production)
+
+Le seed n'est pas obligatoire : après `npm run migrate`, deux options simples permettent de créer le super administrateur.
+
+**Option A — depuis le navigateur** : ouvrez la console `https://votre-domaine/#admin`. Si aucun super administrateur n'existe, le formulaire **« Première installation »** s'affiche et crée le compte directement (API : `GET /api/v1/auth/setup-status`, puis `POST /api/v1/auth/setup`).
+
+**Option B — en SSH** (création ou mot de passe oublié), avec `~/fideli-api/.env` renseigné :
+
+```bash
+cd ~/fideli-api
+node dist/scripts/superadmin.js
+# ou en non interactif :
+node dist/scripts/superadmin.js --email admin@votredomaine.com --password "VotreMotDePasseAdmin10+" --name "Super Admin"
+```
+
+La commande crée le compte s'il n'existe pas, ou réinitialise le mot de passe du compte ayant cet email (rôle super admin rétabli, anciennes sessions révoquées).
+
 ---
 
 ## 7. Démarrer / redémarrer et valider par des appels HTTP réels

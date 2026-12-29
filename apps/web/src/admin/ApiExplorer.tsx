@@ -7,7 +7,7 @@ import {
   type QueryParams,
   type RawApiResult,
 } from "./api";
-import { ErrorBanner, JsonView, Panel, Spinner, isRecord, useApi } from "./ui";
+import { ErrorBanner, JsonView, Panel, Spinner, isRecord, navigate, useApi } from "./ui";
 
 interface OpenApiOperation {
   tags?: string[];
@@ -280,6 +280,9 @@ export function ApiExplorerScreen(): ReactNode {
         description={`${endpoints.length} endpoints chargés depuis ${API_URL}/openapi.json — les requêtes utilisent votre session super admin.`}
         actions={
           <>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate("#admin/system")}>
+              ← Système
+            </button>
             <a className="btn btn-ghost btn-sm" href={`${API_URL}/docs`} target="_blank" rel="noreferrer">
               Documentation ReDoc ↗
             </a>

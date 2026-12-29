@@ -855,6 +855,56 @@
 
 /* -------------------------------------------------------------------- Tabs */
 
+.tab-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tab-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tab-group-label {
+  flex: 0 0 82px;
+  padding-top: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #627d98;
+}
+
+.tab-group .tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.checklist {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: #334e68;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .tab-group {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tab-group-label {
+    flex: none;
+    padding-top: 2px;
+  }
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;

@@ -35,25 +35,64 @@ interface SalonDetailResponse {
   } | null;
 }
 
-const TABS = [
-  { id: "overview", label: "Vue d'ensemble" },
-  { id: "clients", label: "Clients" },
-  { id: "team", label: "Équipe" },
-  { id: "programs", label: "Programmes" },
-  { id: "catalog", label: "Catalogue" },
-  { id: "cards", label: "Cartes" },
-  { id: "visits", label: "Visites" },
-  { id: "referrals", label: "Parrainage" },
-  { id: "rewards", label: "Récompenses" },
-  { id: "appointments", label: "Rendez-vous" },
-  { id: "campaigns", label: "Campagnes" },
-  { id: "relances", label: "Relances" },
-  { id: "ia", label: "Confirmation IA" },
-  { id: "subscription", label: "Abonnement" },
-  { id: "stats", label: "Statistiques" },
-] as const;
+type SalonTab =
+  | "overview"
+  | "clients"
+  | "visits"
+  | "appointments"
+  | "cards"
+  | "rewards"
+  | "programs"
+  | "catalog"
+  | "referrals"
+  | "campaigns"
+  | "relances"
+  | "ia"
+  | "team"
+  | "subscription"
+  | "stats";
 
-type SalonTab = (typeof TABS)[number]["id"];
+interface TabGroup {
+  label: string;
+  tabs: ReadonlyArray<{ id: SalonTab; label: string }>;
+}
+
+const TAB_GROUPS: readonly TabGroup[] = [
+  {
+    label: "Pilotage",
+    tabs: [
+      { id: "overview", label: "Vue d'ensemble" },
+      { id: "clients", label: "Clients" },
+      { id: "visits", label: "Visites" },
+      { id: "appointments", label: "Rendez-vous" },
+      { id: "cards", label: "Cartes" },
+      { id: "rewards", label: "Récompenses" },
+    ],
+  },
+  {
+    label: "Croissance",
+    tabs: [
+      { id: "programs", label: "Programmes" },
+      { id: "catalog", label: "Catalogue" },
+      { id: "referrals", label: "Parrainage" },
+      { id: "campaigns", label: "Campagnes" },
+      { id: "relances", label: "Relances" },
+      { id: "ia", label: "Confirmation IA" },
+    ],
+  },
+  {
+    label: "Salon",
+    tabs: [
+      { id: "team", label: "Équipe" },
+      { id: "subscription", label: "Abonnement" },
+      { id: "stats", label: "Statistiques" },
+    ],
+  },
+];
+
+const TABS: ReadonlyArray<{ id: SalonTab; label: string }> = TAB_GROUPS.flatMap(
+  (group) => group.tabs
+);
 
 function isSalonTab(value: string): value is SalonTab {
   return TABS.some((tab) => tab.id === value);
@@ -108,16 +147,23 @@ export function SalonWorkspace({
 
       {detail.error ? <ErrorBanner message={detail.error} /> : null}
 
-      <nav className="tabs" aria-label="Modules du salon">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`tab ${activeTab === item.id ? "tab-active" : ""}`}
-            onClick={() => go(item.id)}
-          >
-            {item.label}
-          </button>
+      <nav className="tab-groups" aria-label="Modules du salon">
+        {TAB_GROUPS.map((group) => (
+          <div className="tab-group" key={group.label}>
+            <span className="tab-group-label">{group.label}</span>
+            <div className="tabs">
+              {group.tabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`tab ${activeTab === item.id ? "tab-active" : ""}`}
+                  onClick={() => go(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 

@@ -452,6 +452,8 @@ describe("Isolation multi-salons et contrôle des rôles (RBAC)", () => {
     const expectedPaths: Record<string, string[]> = {
       "/health": ["get"],
       "/health/db": ["get"],
+      "/api/v1/auth/setup-status": ["get"],
+      "/api/v1/auth/setup": ["post"],
       "/api/v1/auth/login": ["post"],
       "/api/v1/auth/refresh": ["post"],
       "/api/v1/auth/logout": ["post"],

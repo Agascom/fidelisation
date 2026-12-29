@@ -298,6 +298,30 @@ export async function apiDownload(path: string, query?: QueryParams): Promise<vo
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Indique s'il n'existe encore aucun super administrateur (première installation). */
+export async function getSetupStatus(): Promise<{ needsSetup: boolean }> {
+  const data = await apiRequest<{ needsSetup?: unknown }>("GET", "/api/v1/auth/setup-status", {
+    auth: false,
+  });
+  return { needsSetup: data.needsSetup === true };
+}
+
+/** Première installation : crée le premier compte super administrateur et ouvre sa session. */
+export async function setupSuperAdmin(input: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<AdminSession> {
+  const data = await apiRequest<{ user: AuthUser; tokens: AuthTokens }>("POST", "/api/v1/auth/setup", {
+    auth: false,
+    body: input,
+    headers: { "X-Device-Name": "FideliSalon Super Admin Web" },
+  });
+  const session: AdminSession = { user: data.user, tokens: data.tokens };
+  persistSession(session);
+  return session;
+}
+
 /** Connexion super admin (email ou téléphone + mot de passe). */
 export async function login(identifier: string, password: string): Promise<AdminSession> {
   const data = await apiRequest<{ user: AuthUser; tokens: AuthTokens }>("POST", "/api/v1/auth/login", {

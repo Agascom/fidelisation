@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { API_URL } from "./api";
-import { ErrorBanner, JsonView, Panel, Spinner, useApi } from "./ui";
+import { ErrorBanner, JsonView, Panel, Spinner, navigate, useApi } from "./ui";
 
 /** Système : état des routes de santé et accès à la documentation OpenAPI. */
 export function SystemScreen(): ReactNode {
@@ -34,6 +34,22 @@ export function SystemScreen(): ReactNode {
 
   return (
     <div className="stack">
+      <Panel
+        title="Outils avancés"
+        description="Réservé aux besoins techniques (développement, intégration, diagnostic)."
+      >
+        <div className="button-row">
+          <button type="button" className="btn btn-primary" onClick={() => navigate("#admin/api")}>
+            Ouvrir l'explorateur d'API
+          </button>
+        </div>
+        <p className="muted">
+          L'explorateur liste tous les endpoints de l'API et permet de les appeler. Pour créer un
+          autre super administrateur ou réinitialiser un mot de passe, utilisez la commande{" "}
+          <code>pnpm superadmin</code> sur le serveur.
+        </p>
+      </Panel>
+
       <Panel title="Point d'accès API" description="Configuré via VITE_PUBLIC_API_URL au build du frontend.">
         <div className="kv-grid">
           <div>

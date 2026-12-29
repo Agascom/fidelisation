@@ -16,6 +16,9 @@
     "db:generate": "pnpm --filter @fideli/api db:generate",
     "db:migrate": "pnpm --filter @fideli/api db:migrate",
     "db:seed": "pnpm --filter @fideli/api db:seed",
+    "superadmin": "pnpm --filter @fideli/api superadmin",
+    "dev:web": "pnpm --filter @fideli/web dev",
+    "build:web": "pnpm --filter @fideli/web build",
     "bundle:hostinger": "node scripts/build-hostinger-bundle.cjs"
   },
   "devDependencies": {

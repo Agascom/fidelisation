@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   AppError,
   normalizeEmail,
@@ -313,6 +313,91 @@ export class AuthService {
     });
 
     return { tokens };
+  }
+
+  /** Indique s'il n'existe encore aucun compte super administrateur (première installation). */
+  public async getSetupStatus(): Promise<{ needsSetup: boolean }> {
+    const existing = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.isSuperAdmin, true))
+      .limit(1);
+    return { needsSetup: existing.length === 0 };
+  }
+
+  /**
+   * Crée le tout premier compte super administrateur et ouvre sa session.
+   * Autorisé uniquement tant qu'aucun compte super administrateur n'existe.
+   * Un verrou consultatif PostgreSQL sérialise les requêtes concurrentes.
+   */
+  public async setupFirstSuperAdmin(params: {
+    fullName: string;
+    email: string;
+    password: string;
+    deviceLabel?: string;
+  }): Promise<{ user: AuthUserDto; tokens: AuthTokensDto }> {
+    const email = normalizeEmail(params.email);
+    const passwordHash = await hashPassword(params.password);
+
+    const created = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('fideli_superadmin_setup'))`);
+
+      const existingSuperAdmin = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.isSuperAdmin, true))
+        .limit(1);
+      if (existingSuperAdmin.length > 0) {
+        throw AppError.conflict(
+          "SETUP_ALREADY_COMPLETED",
+          "Un compte super administrateur existe déjà. Connectez-vous avec vos identifiants."
+        );
+      }
+
+      const emailTaken = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      if (emailTaken.length > 0) {
+        throw AppError.conflict(
+          "EMAIL_ALREADY_USED",
+          "Cet email est déjà utilisé par un autre compte. Choisissez un autre email."
+        );
+      }
+
+      const inserted = await tx
+        .insert(users)
+        .values({
+          email,
+          fullName: params.fullName,
+          passwordHash,
+          isSuperAdmin: true,
+          status: "ACTIVE",
+          lastLoginAt: new Date(),
+        })
+        .returning({ id: users.id });
+      const user = inserted[0];
+      if (!user) {
+        throw AppError.internal("USER_CREATE_FAILED", "Impossible de créer le compte super administrateur.");
+      }
+
+      await recordAuditLog(tx, {
+        actorUserId: user.id,
+        action: "AUTH_SUPERADMIN_SETUP",
+        entityType: "user",
+        entityId: user.id,
+        severity: "SECURITY",
+      });
+
+      return user;
+    });
+
+    const tokens = await this.issueTokenPair(created.id, true, params.deviceLabel);
+    return {
+      user: await this.buildUserDto(created.id),
+      tokens,
+    };
   }
 
   public async buildUserDto(userId: string): Promise<AuthUserDto> {

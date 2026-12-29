@@ -52,6 +52,25 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             },
           },
         },
+        SetupSuperAdminRequest: {
+          type: "object",
+          required: ["fullName", "email", "password"],
+          properties: {
+            fullName: { type: "string", minLength: 2, maxLength: 120 },
+            email: { type: "string", format: "email" },
+            password: { type: "string", format: "password", minLength: 10, maxLength: 128 },
+          },
+        },
+        SetupStatus: {
+          type: "object",
+          required: ["needsSetup"],
+          properties: {
+            needsSetup: {
+              type: "boolean",
+              description: "true tant qu'aucun compte super administrateur n'existe",
+            },
+          },
+        },
         LoginRequest: {
           type: "object",
           required: ["identifier", "password"],
@@ -307,6 +326,42 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
           responses: {
             "200": { description: "Base disponible" },
             "503": { description: "Base indisponible" },
+          },
+        },
+      },
+      "/api/v1/auth/setup-status": {
+        get: {
+          tags: ["Auth"],
+          summary: "Indique si le premier compte super administrateur doit encore être créé",
+          responses: {
+            "200": {
+              description: "Statut de première installation",
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/SetupStatus" } },
+              },
+            },
+          },
+        },
+      },
+      "/api/v1/auth/setup": {
+        post: {
+          tags: ["Auth"],
+          summary: "Crée le premier compte super administrateur (uniquement si aucun n'existe)",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/SetupSuperAdminRequest" } },
+            },
+          },
+          responses: {
+            "201": {
+              description: "Compte super administrateur créé et session ouverte",
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/TokensResponse" } },
+              },
+            },
+            "400": { description: "Données invalides" },
+            "409": { description: "Un compte super administrateur existe déjà" },
           },
         },
       },

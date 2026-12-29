@@ -25,6 +25,24 @@ export const changePasswordSchema = z
   })
   .strict();
 
+/** Création du tout premier compte super administrateur (première installation). */
+export const setupSuperAdminSchema = z
+  .object({
+    fullName: z
+      .string({ error: "Le nom complet est requis." })
+      .trim()
+      .min(2, { error: "Le nom complet doit contenir au moins 2 caractères." })
+      .max(120, { error: "Le nom complet est trop long (120 caractères max)." }),
+    email: z
+      .string({ error: "L'email est requis." })
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: "Email invalide." })),
+    password: passwordSchema,
+  })
+  .strict();
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type SetupSuperAdminInput = z.infer<typeof setupSuperAdminSchema>;

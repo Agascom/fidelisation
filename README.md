@@ -121,15 +121,16 @@ Pour un démarrage **local avec une base Neon de développement**, remplissez da
 | `pnpm install` | Installe les dépendances exactes du workspace |
 | `pnpm typecheck` | Build de `@fideli/shared` + vérification TypeScript stricte de `shared` et d'`api` (incluant `tests/**/*.test.ts` via `tsconfig.test.json`) |
 | `pnpm build` | Compile `packages/shared` et `apps/api` en CommonJS dans `dist/` et copie les migrations SQL dans `apps/api/dist/db/migrations` |
-| `pnpm test` | Lance tous les tests (**39 tests** : 9 unitaires dans `@fideli/shared` + 30 unitaires/intégration dans `@fideli/api` sur PostgreSQL 17 réel) |
+| `pnpm test` | Lance tous les tests (**43 tests** : 9 unitaires dans `@fideli/shared` + 34 unitaires/intégration dans `@fideli/api` sur PostgreSQL 17 réel) |
 | `pnpm db:migrate` | Applique les migrations Drizzle versionnées sur **`DIRECT_URL`** (via `tsx`, lit `apps/api/.env`) |
 | `pnpm db:seed` | Lance le seed idempotent sur **`DIRECT_URL`** (exécute les migrations d'abord, puis crée les données de démo) |
+| `pnpm superadmin` | Crée un super administrateur ou réinitialise son mot de passe (demande email, nom et mot de passe ; options `--email`, `--password`, `--name`) |
 | `pnpm db:generate` | Génère une nouvelle migration SQL Drizzle depuis les changements de `src/db/schema` |
 | `pnpm dev:api` | Build de `shared` puis démarre l'API en mode rechargement à chaud (`tsx watch src/server.ts`) sur `PORT` (défaut 3000) |
 | `pnpm start:api` | Démarre l'API compilée (`node dist/server.js` — exige `pnpm build` au préalable) |
 | `pnpm bundle:hostinger` | Génère le bundle autonome de production `release/hostinger-api` prêt à être envoyé sur Hostinger (via `npm`, sans `workspace:*`) |
-| `pnpm --filter @fideli/web dev` | Démarre la carte client PWA et la console Super Admin en développement (Vite, `http://localhost:5173`) |
-| `pnpm --filter @fideli/web build` | Vérifie les types puis construit le frontend (dossier `apps/web/dist`) |
+| `pnpm dev:web` | Démarre la carte client PWA et la console Super Admin en développement (Vite, `http://localhost:5173`) |
+| `pnpm build:web` | Vérifie les types puis construit le frontend (dossier `apps/web/dist`) |
 
 Commandes équivalentes directement dans `apps/api` (scripts de `apps/api/package.json`) :
 
@@ -138,7 +139,11 @@ Commandes équivalentes directement dans `apps/api` (scripts de `apps/api/packag
 - `pnpm --filter @fideli/api start` — production locale (`node dist/server.js`)
 - `pnpm --filter @fideli/api migrate:run` — migrations depuis `dist/db/migrate.js` (après `build`)
 - `pnpm --filter @fideli/api seed:run` — seed depuis `dist/db/seed/seed.js` (après `build`)
+- `pnpm --filter @fideli/api superadmin` — équivalent de `pnpm superadmin` (via `tsx`)
+- `pnpm --filter @fideli/api superadmin:run` — commande super admin depuis `dist/scripts/superadmin.js` (après `build`)
 - `pnpm --filter @fideli/api test:watch` — Vitest en mode watch
+
+> `pnpm superadmin` lit `DIRECT_URL` (ou `DATABASE_URL`) dans `apps/api/.env` et s'exécute sans redémarrer l'API. En production, lancez-le depuis le dossier de l'application (SSH Hostinger) ou en ligne de commande avec les variables d'environnement chargées.
 
 ### 5. Vérifier que l'API tourne
 
@@ -155,22 +160,28 @@ Une fois `pnpm dev:api` ou `pnpm start:api` lancé :
 L'application React de `apps/web` regroupe les deux interfaces, routées par le hash de l'URL (aucune configuration serveur supplémentaire) :
 
 - **Carte client PWA** (route par défaut) : `http://localhost:5173/` ou `http://localhost:5173/?token=<jeton>`.
-- **Console Super Admin** : `http://localhost:5173/#admin` (connexion avec un compte `isSuperAdmin`).
+- **Console Super Admin** : `http://localhost:5173/#admin`.
 
-La console Super Admin permet de gérer **tous les endpoints de l'API** :
+#### Créer le compte super administrateur (simple)
+
+1. **Depuis le navigateur (première installation)** : ouvrez `/#admin`. Tant qu'aucun super administrateur n'existe en base, la console affiche directement le formulaire **« Première installation »** (nom, email, mot de passe). Le compte est créé et vous êtes connecté immédiatement. Dès qu'un super administrateur existe, ce formulaire disparaît et laisse place à la connexion classique (`GET /api/v1/auth/setup-status`, `POST /api/v1/auth/setup`).
+2. **En ligne de commande (création ou mot de passe oublié)** : `pnpm superadmin` (dans `apps/api` en SSH : `node dist/scripts/superadmin.js` ou `pnpm --filter @fideli/api superadmin:run`). La commande demande l'email, le nom et le mot de passe (masqué), crée le compte ou réinitialise celui qui a cet email et révoque ses anciennes sessions. Version non interactive : `pnpm superadmin -- --email admin@exemple.ga --password "MotDePasseLong" --name "Nom"`.
+3. Le seed (`pnpm db:seed`) continue de créer un super administrateur de démonstration avec `SEED_SUPER_ADMIN_EMAIL` / `SEED_SUPER_ADMIN_PASSWORD` — ce n'est plus obligatoire pour démarrer.
+
+La console Super Admin permet de gérer toute la plateforme :
 
 | Vue | Hash | Contenu |
 |---|---|---|
-| Vue d'ensemble | `#admin` | Statistiques globales (`GET /api/v1/admin/stats/global`) et classement par salon (`GET /api/v1/admin/stats/bysalon`) |
+| Vue d'ensemble | `#admin` | L'essentiel de l'activité en chiffres, guide « Pour démarrer » si aucun salon, accès direct aux espaces salons |
 | Salons | `#admin/salons` | Liste paginée, recherche, création de salon avec gérant, édition, suspension/réactivation (`/api/v1/admin/salons*`) |
-| Espace salon | `#admin/salons/<salonId>/<onglet>` | Vue d'ensemble, clients (export RGPD, anonymisation), équipe, programmes, catalogue, cartes (émission, rotation de jeton, révocation, recherche), visites, parrainage, récompenses, rendez-vous, campagnes, relances, confirmation IA, abonnement (suivi manuel `PUT /api/v1/admin/salons/:id/subscription`), statistiques |
-| Explorateur d'API | `#admin/api` | Tous les endpoints publiés par `/openapi.json`, filtres par groupe, paramètres de chemin, query string, corps JSON généré depuis les schémas et exécution réelle authentifiée |
+| Espace salon | `#admin/salons/<salonId>/<onglet>` | Onglets regroupés en 3 familles : **Pilotage** (Vue d'ensemble, Clients avec export RGPD/anonymisation, Visites, Rendez-vous, Cartes, Récompenses), **Croissance** (Programmes, Catalogue, Parrainage, Campagnes, Relances, Confirmation IA), **Salon** (Équipe, Abonnement, Statistiques) |
 | Mon compte | `#admin/account` | Profil (`GET /auth/me`), changement de mot de passe, déconnexion simple ou de toutes les sessions |
-| Système | `#admin/system` | État de `/health` et `/health/db`, liens vers `/docs` et `/openapi.json` |
+| Système & API | `#admin/system` | État de `/health` et `/health/db`, liens vers `/docs` et `/openapi.json`, accès à l'explorateur d'API (`#admin/api`) |
 
 - URL de l'API côté frontend : variable `VITE_PUBLIC_API_URL` (défaut `http://localhost:3000`), à définir au build (`apps/web/.env.production` ou variables d'environnement du build).
-- Authentification : `POST /api/v1/auth/login` (jeton d'accès court + refresh token rotatif stocké dans `localStorage`, rafraîchissement automatique sur `401`, déconnexion propre si la session est révoquée).
+- Authentification : `POST /api/v1/auth/login` (jeton d'accès court + refresh token rotatif stocké dans `localStorage`, rafraîchissement automatique sur `401`, déconnexion propre si la session est révoquée). Première installation : `GET /api/v1/auth/setup-status` + `POST /api/v1/auth/setup`.
 - Les comptes non super admin connectés sur `#admin` voient un écran « Accès refusé » ; les routes `/api/v1/admin/*` restent de toute façon protégées côté serveur.
+- Explorateur d'API (`#admin/api`) : tous les endpoints publiés par `/openapi.json`, filtres par groupe, paramètres de chemin, query string, corps JSON généré depuis les schémas et exécution réelle authentifiée.
 
 ---
 
@@ -264,6 +275,8 @@ Migrations actuelles :
 | `GET` | `/health/db` | Public | Readiness PostgreSQL (`SELECT 1` avec réveil Neon) |
 | `GET` | `/openapi.json` | Public | Spécification OpenAPI 3.1.0 complète |
 | `GET` | `/docs` | Public | Interface ReDoc pointant sur `/openapi.json` |
+| `GET` | `/api/v1/auth/setup-status` | Public | Indique si le premier super administrateur doit encore être créé (`{ needsSetup }`) |
+| `POST` | `/api/v1/auth/setup` | Public (rate limit 10 / 15 min / IP) | Crée le premier compte super administrateur uniquement si aucun n'existe ; renvoie `user` + `tokens` (`409 SETUP_ALREADY_COMPLETED` sinon) |
 | `POST` | `/api/v1/auth/login` | Public (rate limit 20 / 15 min / IP) | Connexion email ou téléphone, renvoie `user` + `tokens` |
 | `POST` | `/api/v1/auth/refresh` | Public (rate limit 60 / 15 min / IP) | Rotation du refresh token, détection de rejeu par famille |
 | `POST` | `/api/v1/auth/logout` | Public (avec `refreshToken`) | Révocation du refresh token fourni (déconnexion de l'appareil) |

@@ -1,40 +1,43 @@
 import type { ReactNode } from "react";
 import { ResourcePanel } from "./forms";
-import { ErrorBanner, JsonView, Panel, Spinner, StatCard, isRecord, navigate, useApi } from "./ui";
+import { ErrorBanner, Panel, Spinner, StatCard, isRecord, navigate, useApi } from "./ui";
 
 const STAT_LABELS: Record<string, string> = {
   salons: "Salons",
   clients: "Clients",
   staff: "Membres d'équipe",
   visits: "Visites",
-  revenueXaf: "Chiffre d'affaires (FCFA)",
-  activeSubscriptions: "Abonnements actifs",
   subscriptions: "Abonnements",
 };
 
-/** Vue d'ensemble : statistiques globales (super admin) et classement par salon. */
+/** Vue d'ensemble : l'essentiel de l'activité et accès direct aux espaces salons. */
 export function OverviewScreen(): ReactNode {
   const globalStats = useApi<unknown>("/api/v1/admin/stats/global");
 
   const numericEntries: Array<[string, number]> = isRecord(globalStats.data)
-    ? Object.entries(globalStats.data).filter((entry): entry is [string, number] => typeof entry[1] === "number")
+    ? Object.entries(globalStats.data).filter(
+        (entry): entry is [string, number] => typeof entry[1] === "number"
+      )
     : [];
+
+  const salonCount =
+    isRecord(globalStats.data) && typeof globalStats.data.salons === "number"
+      ? globalStats.data.salons
+      : null;
 
   return (
     <div className="stack">
       <div className="hero-panel">
         <div>
-          <h2>Vue d'ensemble de la plateforme</h2>
+          <h2>Pilotez FideliSalon</h2>
           <p className="muted">
-            Pilotez tous les salons, leurs abonnements et l'ensemble des endpoints de l'API FideliSalon.
+            Gérez les salons, leurs clients et leur activité. Ouvrez un salon pour accéder à tous
+            ses modules (clients, fidélité, visites, campagnes, abonnement…).
           </p>
         </div>
         <div className="button-row">
           <button type="button" className="btn btn-primary" onClick={() => navigate("#admin/salons")}>
             Gérer les salons
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => navigate("#admin/api")}>
-            Explorateur d'API
           </button>
         </div>
       </div>
@@ -51,18 +54,25 @@ export function OverviewScreen(): ReactNode {
         </div>
       ) : null}
 
-      {globalStats.data !== null ? (
-        <Panel title="Réponse brute — GET /api/v1/admin/stats/global">
-          <details className="json-details">
-            <summary>Voir le JSON</summary>
-            <JsonView value={globalStats.data} />
-          </details>
+      {salonCount === 0 ? (
+        <Panel title="Pour démarrer">
+          <ol className="checklist">
+            <li>
+              Cliquez sur <strong>Gérer les salons</strong> puis sur <strong>Nouveau salon</strong>{" "}
+              pour créer votre premier salon (et éventuellement son compte gérant).
+            </li>
+            <li>Ouvrez l'espace du salon pour configurer ses programmes, prestations et son équipe.</li>
+            <li>
+              Partagez la carte client : le client ouvre la page d'accueil et saisit le jeton de sa
+              carte.
+            </li>
+          </ol>
         </Panel>
       ) : null}
 
       <ResourcePanel
         title="Statistiques par salon"
-        description="GET /api/v1/admin/stats/bysalon — cliquez sur « Ouvrir » pour accéder à l'espace d'un salon."
+        description="Activité de chaque salon — cliquez sur « Ouvrir » pour accéder à son espace."
         listPath="/api/v1/admin/stats/bysalon"
         columns={["salonName", "salonStatus", "clientCount", "visitCount", "salonId"]}
         rowActions={(row) => (
@@ -70,7 +80,9 @@ export function OverviewScreen(): ReactNode {
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => {
-              if (typeof row.salonId === "string") navigate(`#admin/salons/${encodeURIComponent(row.salonId)}/overview`);
+              if (typeof row.salonId === "string") {
+                navigate(`#admin/salons/${encodeURIComponent(row.salonId)}/overview`);
+              }
             }}
           >
             Ouvrir

@@ -3,9 +3,34 @@ import { useState, useEffect } from "react";
 const PUBLIC_API_URL =
   import.meta.env.VITE_PUBLIC_API_URL ?? "http://localhost:3000";
 
+interface CardVisit {
+  visitedAt: string;
+  serviceName?: string | null;
+  amountXaf?: number | null;
+}
+
+interface CardSalon {
+  name: string;
+  address?: string | null;
+  phoneE164?: string | null;
+}
+
+interface CardProgram {
+  name: string;
+}
+
+interface CardData {
+  brandName: string;
+  salon: CardSalon | null;
+  qrUrl: string;
+  program: CardProgram | null;
+  card: { rewardsEarned: number };
+  visits: CardVisit[];
+}
+
 export default function App() {
   const [token, setToken] = useState("");
-  const [card, setCard] = useState<any>(null);
+  const [card, setCard] = useState<CardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,7 +45,7 @@ export default function App() {
         return r.json();
       })
       .then((data) => {
-        setCard(data);
+        setCard(data as CardData);
         setLoading(false);
         window.history.replaceState({}, "", `?token=${encodeURIComponent(token)}`);
       })
@@ -77,6 +102,13 @@ export default function App() {
     tokenInput: { padding: "10px 12px", border: "1px solid #ccc", borderRadius: 6, fontSize: 14, width: "70%", maxWidth: 300, marginBottom: 12 },
     tokenBtn: { padding: "10px 24px", backgroundColor: "#102A43", color: "#FFFFFF", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 14 },
     errorText: { color: "#C0392B", fontSize: 14, marginBottom: 16 },
+    loading: { textAlign: "center", color: "#555", fontSize: 14, padding: "24px 0" },
+    salonInfo: { marginBottom: 16 },
+    qrLabel: { fontSize: 13, color: "#555", marginTop: 8, textAlign: "center" },
+    programName: { fontSize: 16, fontWeight: "600", marginBottom: 8, color: "#102A43" },
+    noVisits: { fontSize: 14, color: "#555", marginTop: 8 },
+    visitList: { listStyle: "none", padding: 0, margin: 0 },
+    visitService: { color: "#555", marginLeft: 6 },
   };
 
   if (!card && !loading) {
@@ -118,8 +150,8 @@ export default function App() {
             <div style={styles.card}>
               <div style={styles.salonInfo}>
                 <h2 style={styles.salonName}>{card.salon ? card.salon.name : "Salon"}</h2>
-                <p style={styles.salonAddress}>{card.salon ? (card.salon.address ?? "Adresse non renseignee") : ""}</p>
-                <p style={styles.salonPhone}>{card.salon ? (card.salon.phoneE164 ?? "") : ""}</p>
+                <p style={styles.salonAddress}>{card.salon ? card.salon.address ?? "Adresse non renseignee" : ""}</p>
+                <p style={styles.salonPhone}>{card.salon ? card.salon.phoneE164 ?? "" : ""}</p>
               </div>
               <div style={styles.qrBlock}>
                 <img src={`${card.qrUrl}`} alt="QR code" style={styles.qrImage} />
@@ -152,7 +184,7 @@ export default function App() {
               )}
             </div>
           </>
-        )}
+        ) : null}
       </header>
     </div>
   );

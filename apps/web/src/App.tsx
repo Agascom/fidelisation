@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import AdminApp from "./admin/AdminApp";
-import { getApiUrl } from "./apiConfig";
+import { describeNetworkError, getApiUrl } from "./apiConfig";
 
 interface CardVisit {
   id?: string;
@@ -47,9 +47,14 @@ interface CardData {
 }
 
 async function fetchCard(token: string): Promise<CardData> {
-  const res = await fetch(`${getApiUrl()}/api/v1/cards/${encodeURIComponent(token)}`, {
-    headers: { Accept: "application/json" },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${getApiUrl()}/api/v1/cards/${encodeURIComponent(token)}`, {
+      headers: { Accept: "application/json" },
+    });
+  } catch (error) {
+    throw new Error(describeNetworkError(getApiUrl(), error));
+  }
   if (!res.ok) {
     throw new Error(
       res.status === 404
@@ -61,11 +66,16 @@ async function fetchCard(token: string): Promise<CardData> {
 }
 
 async function patchConsents(token: string, consents: CardConsents): Promise<void> {
-  const res = await fetch(`${getApiUrl()}/api/v1/cards/${encodeURIComponent(token)}/consents`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(consents),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${getApiUrl()}/api/v1/cards/${encodeURIComponent(token)}/consents`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(consents),
+    });
+  } catch (error) {
+    throw new Error(describeNetworkError(getApiUrl(), error));
+  }
   if (!res.ok) {
     let message = `Impossible d'enregistrer vos préférences (erreur ${res.status}).`;
     try {

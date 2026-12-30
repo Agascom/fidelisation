@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
+  ApiError,
   errorMessage,
   getApiUrl,
   getSetupStatus,
@@ -52,9 +53,13 @@ export function LoginScreen() {
       .catch((err: unknown) => {
         if (cancelled) return;
         setMode("login");
-        setError(
-          `Impossible de joindre l'API FideliSalon (${getApiUrl()}) : ${errorMessage(err)}`
-        );
+        if (err instanceof ApiError && err.status === 404) {
+          setError(
+            `L'API FideliSalon (${getApiUrl()}) ne connaît pas la route de première installation : l'API déployée n'est pas à jour. Redéployez le bundle API, ou connectez-vous si le compte existe déjà.`
+          );
+        } else {
+          setError(errorMessage(err));
+        }
         setShowApiConfig(true);
       })
       .finally(() => {

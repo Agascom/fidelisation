@@ -6,7 +6,7 @@
  * - Rafraîchissement automatique et unique sur réponse 401.
  */
 
-import { getApiUrl, setApiUrl } from "../apiConfig";
+import { describeNetworkError, getApiUrl, setApiUrl } from "../apiConfig";
 
 export { getApiUrl, setApiUrl };
 
@@ -151,11 +151,15 @@ async function performFetch(
   };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.auth !== false && accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  return fetch(buildUrl(path, options.query), {
-    method,
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  try {
+    return await fetch(buildUrl(path, options.query), {
+      method,
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (error) {
+    throw new Error(describeNetworkError(getApiUrl(), error));
+  }
 }
 
 async function parseError(res: Response): Promise<ApiError> {

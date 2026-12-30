@@ -49,3 +49,16 @@ export function setApiUrl(value: string): void {
     // Stockage indisponible (navigation privée) : l'adresse reste celle par défaut.
   }
 }
+
+/**
+ * Transforme une erreur réseau brute (`Failed to fetch`) en message actionnable
+ * indiquant l'adresse API réellement appelée.
+ */
+export function describeNetworkError(url: string, error: unknown): string {
+  const detail = error instanceof Error ? error.message : String(error);
+  const pageProtocol = typeof window !== "undefined" ? window.location.protocol : "";
+  if (pageProtocol === "https:" && /^http:\/\//i.test(url)) {
+    return `L'API FideliSalon (${url}) est en HTTP alors que cette page est en HTTPS : le navigateur bloque l'appel. Utilisez une adresse API en HTTPS (fichier config.js ou écran de connexion super admin).`;
+  }
+  return `Impossible de joindre l'API FideliSalon (${url}). Vérifiez que l'API est démarrée, que l'adresse est correcte (fichier config.js ou écran de connexion super admin) et que l'origine du site figure dans CORS_ORIGINS. Détail : ${detail}`;
+}

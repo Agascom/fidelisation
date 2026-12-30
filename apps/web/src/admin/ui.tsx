@@ -159,6 +159,14 @@ const COLUMN_LABELS: Record<string, string> = {
   isPaid: "Payée",
   isHaircut: "Coupe",
   isActiveLabel: "Actif",
+  sessionLabel: "Unité",
+  sessionCount: "Séances",
+  validityDays: "Validité (j)",
+  totalSessions: "Total",
+  remainingSessions: "Restantes",
+  reminderReasons: "Rappel",
+  "client.firstName": "Prénom",
+  "client.phoneE164": "Téléphone",
 };
 
 export function columnLabel(column: string): string {

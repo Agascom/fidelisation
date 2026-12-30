@@ -9,6 +9,7 @@ export const createVisitSchema = z
     clientId: uuidSchema,
     programId: uuidSchema.optional(),
     cardId: uuidSchema.optional(),
+    passId: uuidSchema.optional(),
     serviceId: uuidSchema.optional(),
     visitedAt: z
       .string()

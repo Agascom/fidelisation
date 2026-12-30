@@ -4,6 +4,9 @@ import {
   createClientSchema,
   createSalonSchema,
   isValidE164,
+  createPassPlanSchema,
+  extendPassSchema,
+  giftPassSchema,
   loginSchema,
   normalizeEmail,
   normalizePhoneE164,
@@ -94,5 +97,48 @@ describe("Schémas Zod partagés", () => {
     expect(err.statusCode).toBe(403);
     expect(err.code).toBe("TENANT_ACCESS_DENIED");
     expect(err.message).toContain("salon");
+  });
+});
+
+describe("Forfaits prépayés (schémas Zod)", () => {
+  it("applique les valeurs par défaut d'un forfait et rejette les champs inconnus", () => {
+    const parsed = createPassPlanSchema.parse({
+      name: "Carte 10 coupes",
+      sessionCount: 10,
+      validityDays: 90,
+      priceXaf: 50000,
+    });
+    expect(parsed.sessionLabel).toBe("séance");
+    expect(parsed.isActive).toBe(true);
+
+    const strict = createPassPlanSchema.safeParse({
+      name: "Carte",
+      sessionCount: 5,
+      validityDays: 30,
+      salonId: "11111111-1111-4111-8111-111111111111",
+    });
+    expect(strict.success).toBe(false);
+
+    const tooMany = createPassPlanSchema.safeParse({
+      name: "Carte",
+      sessionCount: 500,
+      validityDays: 30,
+    });
+    expect(tooMany.success).toBe(false);
+  });
+
+  it("exige un motif pour offrir une séance", () => {
+    expect(giftPassSchema.safeParse({ sessions: 1 }).success).toBe(false);
+    expect(giftPassSchema.safeParse({ sessions: 1, reason: "ab" }).success).toBe(false);
+    const ok = giftPassSchema.parse({ sessions: 2, reason: "Anniversaire cliente" });
+    expect(ok.sessions).toBe(2);
+    expect(giftPassSchema.parse({ reason: "Geste commercial" }).sessions).toBe(1);
+  });
+
+  it("exige un nombre de jours ou une nouvelle date pour prolonger un forfait", () => {
+    expect(extendPassSchema.safeParse({ reason: "Sans date" }).success).toBe(false);
+    expect(extendPassSchema.safeParse({ additionalDays: 30 }).success).toBe(true);
+    expect(extendPassSchema.safeParse({ expiresAt: "2027-06-30T00:00:00.000Z" }).success).toBe(true);
+    expect(extendPassSchema.safeParse({ additionalDays: 0 }).success).toBe(false);
   });
 });

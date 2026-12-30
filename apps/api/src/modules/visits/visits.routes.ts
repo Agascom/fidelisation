@@ -14,6 +14,7 @@ import type { AppEnv } from "../../config/env";
 import { createRequireAuth, createRequireSalonScope } from "../../middleware/auth";
 import { validateBody, validateQuery } from "../../middleware/validate";
 import { CardsService } from "../cards/cards.service";
+import { PassesService } from "../passes/passes.service";
 import { VisitsService } from "./visits.service";
 
 function bodyOf<T>(res: Parameters<RequestHandler>[1]): T {
@@ -26,7 +27,7 @@ function queryOf<T>(res: Parameters<RequestHandler>[1]): T {
 
 export function createVisitsRouter(db: AppDatabase, env: AppEnv): Router {
   const router = Router({ mergeParams: true });
-  const service = new VisitsService(db, new CardsService(db, env));
+  const service = new VisitsService(db, new CardsService(db, env), new PassesService(db));
   const requireAuth = createRequireAuth(db, env.JWT_ACCESS_SECRET);
 
   router.use(requireAuth, createRequireSalonScope(db));

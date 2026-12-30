@@ -16,6 +16,7 @@ import {
   AppointmentsModule,
   CampaignsModule,
   CardsModule,
+  PassesModule,
   ReferralsModule,
   RewardsModule,
   VisitsModule,
@@ -41,6 +42,7 @@ type SalonTab =
   | "visits"
   | "appointments"
   | "cards"
+  | "passes"
   | "rewards"
   | "programs"
   | "catalog"
@@ -66,6 +68,7 @@ const TAB_GROUPS: readonly TabGroup[] = [
       { id: "visits", label: "Visites" },
       { id: "appointments", label: "Rendez-vous" },
       { id: "cards", label: "Cartes" },
+      { id: "passes", label: "Forfaits" },
       { id: "rewards", label: "Récompenses" },
     ],
   },
@@ -180,6 +183,14 @@ export function SalonWorkspace({
           base={base}
           sub={sub}
           onSelectClient={(clientId) => go("cards", clientId)}
+        />
+      ) : null}
+      {activeTab === "passes" ? (
+        <PassesModule
+          salonId={salonId}
+          base={base}
+          sub={sub}
+          onSelectClient={(clientId) => go("passes", clientId)}
         />
       ) : null}
       {activeTab === "visits" ? <VisitsModule salonId={salonId} base={base} /> : null}

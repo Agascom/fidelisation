@@ -483,6 +483,17 @@ describe("Isolation multi-salons et contrôle des rôles (RBAC)", () => {
       "/api/v1/cards/{publicToken}/qr": ["get"],
       "/api/v1/salons/{salonId}/visits": ["get", "post"],
       "/api/v1/salons/{salonId}/visits/{visitId}/cancel": ["post"],
+      // Forfaits prépayés (cartes d'abonnement)
+      "/api/v1/salons/{salonId}/pass-plans": ["get", "post"],
+      "/api/v1/salons/{salonId}/pass-plans/{planId}": ["patch"],
+      "/api/v1/salons/{salonId}/passes": ["get"],
+      "/api/v1/salons/{salonId}/passes/a-relancer": ["get"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes": ["get", "post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}": ["get"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/consume": ["post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/gift": ["post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/extend": ["post"],
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/cancel": ["post"],
       // Phase 3
       "/api/v1/salons/{salonId}/redemptions": ["post"],
       "/api/v1/salons/{salonId}/redemptions/clients/{clientId}/rewards": ["get"],

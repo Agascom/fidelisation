@@ -17,6 +17,11 @@ import { createClientCardsRouter } from "./modules/cards/cards.routes";
 import { createStaffCardLookupRouter } from "./modules/cards/cards.routes";
 import { createPublicCardsRouter } from "./modules/cards/cards.routes";
 import { createVisitsRouter } from "./modules/visits/visits.routes";
+import {
+  createClientPassesRouter,
+  createPassPlansRouter,
+  createSalonPassesRouter,
+} from "./modules/passes/passes.routes";
 import { createReferralsRouter } from "./modules/referrals/referrals.routes";
 import { createRedemptionsRouter } from "./modules/redemptions/redemptions.routes";
 import { createRelancesRouter } from "./modules/relances/relances.routes";
@@ -28,8 +33,9 @@ import { createCampaignsRouter } from "./modules/campaigns/campaigns.routes";
 import { createAdminStatsRouter } from "./modules/admin-stats/admin-stats.routes";
 import { createHealthRouter } from "./modules/health/health.routes";
 import { createOpenApiDocument } from "./openapi/openapi";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import {
+  clientPasses,
   clients,
   consents,
   messageTemplates,
@@ -566,6 +572,108 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
     }
   });
 
+  // 5. Relances de forfaits prépayés : solde faible ou expiration proche.
+  internalCronRouter.post("/relances-forfaits", async (_req, res) => {
+    try {
+      const now = new Date();
+      const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const dateKey = now.toISOString().slice(0, 10);
+
+      await db
+        .update(clientPasses)
+        .set({ status: "EXPIRED", updatedAt: now })
+        .where(and(eq(clientPasses.status, "ACTIVE"), lte(clientPasses.expiresAt, now)));
+
+      const candidates = await db
+        .select({
+          pass: clientPasses,
+          clientId: clients.id,
+          phoneE164: clients.phoneE164,
+          firstName: clients.firstName,
+          salonName: salons.name,
+        })
+        .from(clientPasses)
+        .innerJoin(clients, eq(clientPasses.clientId, clients.id))
+        .innerJoin(salons, eq(clientPasses.salonId, salons.id))
+        .where(
+          and(
+            eq(clientPasses.status, "ACTIVE"),
+            eq(clients.status, "ACTIVE"),
+            eq(salons.status, "ACTIVE"),
+            or(
+              lte(clientPasses.remainingSessions, 1),
+              lte(clientPasses.expiresAt, soon)
+            )
+          )
+        )
+        .limit(500);
+
+      let queued = 0;
+      for (const row of candidates) {
+        if (!row.phoneE164) continue;
+        const consentRows = await db
+          .select({ serviceOptIn: consents.serviceOptIn, optedOutAt: consents.optedOutAt })
+          .from(consents)
+          .where(
+            and(
+              eq(consents.clientId, row.clientId),
+              eq(consents.salonId, row.pass.salonId),
+              eq(consents.channel, "WHATSAPP")
+            )
+          )
+          .limit(1);
+        const consent = consentRows[0];
+        if (!consent || !consent.serviceOptIn || consent.optedOutAt !== null) continue;
+
+        const dedupeKey = `pass-reminder:${row.pass.id}:${dateKey}`;
+        const existing = await db
+          .select({ id: outboxMessages.id })
+          .from(outboxMessages)
+          .where(
+            and(
+              eq(outboxMessages.salonId, row.pass.salonId),
+              eq(outboxMessages.dedupeKey, dedupeKey)
+            )
+          )
+          .limit(1);
+        if (existing[0]) continue;
+
+        const expiresLabel = row.pass.expiresAt.toLocaleDateString("fr-FR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          timeZone: "Africa/Libreville",
+        });
+        const body = `Bonjour ${row.firstName || "cliente"}, votre forfait « ${row.pass.planName} » chez ${row.salonName} : il vous reste ${row.pass.remainingSessions} ${row.pass.sessionLabel}(s), valable jusqu'au ${expiresLabel}. À bientôt !`;
+
+        const inserted = await db
+          .insert(outboxMessages)
+          .values({
+            salonId: row.pass.salonId,
+            clientId: row.clientId,
+            toPhoneE164: row.phoneE164,
+            channel: "WHATSAPP",
+            category: "SERVICE",
+            templateCode: "PASS_REMINDER",
+            bodyText: body,
+            metadataJson: { passId: row.pass.id, remainingSessions: row.pass.remainingSessions },
+            status: "PENDING",
+            dedupeKey,
+            nextAttemptAt: now,
+          })
+          .onConflictDoNothing()
+          .returning({ id: outboxMessages.id });
+        if (inserted[0]) queued += 1;
+      }
+
+      res.status(200).json({ queued, job: "relances-forfaits" });
+    } catch {
+      res.status(500).json({
+        error: { code: "CRON_JOB_FAILED", message: "Échec du job relances-forfaits." },
+      });
+    }
+  });
+
   app.use("/internal/cron", internalCronRouter);
 
   const internalWorkerRouter = express.Router();
@@ -590,6 +698,12 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   );
   app.use("/api/v1/cards", createPublicCardsRouter(db, env));
   app.use("/api/v1/salons/:salonId/visits", createVisitsRouter(db, env));
+  app.use("/api/v1/salons/:salonId/pass-plans", createPassPlansRouter(db, env));
+  app.use("/api/v1/salons/:salonId/passes", createSalonPassesRouter(db, env));
+  app.use(
+    "/api/v1/salons/:salonId/clients/:clientId/passes",
+    createClientPassesRouter(db, env)
+  );
   app.use("/api/v1/salons/:salonId/referrals", createReferralsRouter(db, env));
   app.use("/api/v1/salons/:salonId/redemptions", createRedemptionsRouter(db, env));
   app.use("/api/v1/salons/:salonId/appointments", createAppointmentsRouter(db, env));

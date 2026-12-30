@@ -1,14 +1,16 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { AppError, type CreateVisitInput, type VisitListQuery } from "@fideli/shared";
 import type { AppDatabase } from "../../config/db";
-import { clients, loyaltyCards, loyaltyPrograms, referrals, referralTiers, rewards, services, visits } from "../../db/schema";
+import { clientPasses, clients, loyaltyCards, loyaltyPrograms, referrals, referralTiers, rewards, services, visits } from "../../db/schema";
 import { recordAuditLog } from "../../services/audit.service";
 import { CardsService } from "../cards/cards.service";
+import { PassesService } from "../passes/passes.service";
 
 export interface VisitValidationResult {
   visit: typeof visits.$inferSelect;
   card: typeof loyaltyCards.$inferSelect | null;
   program: typeof loyaltyPrograms.$inferSelect | null;
+  pass: typeof clientPasses.$inferSelect | null;
   client: typeof clients.$inferSelect;
   rewardEarned: boolean;
   idempotentReplay: boolean;
@@ -17,7 +19,8 @@ export interface VisitValidationResult {
 export class VisitsService {
   public constructor(
     private readonly db: AppDatabase,
-    private readonly cardsService: CardsService
+    private readonly cardsService: CardsService,
+    private readonly passesService: PassesService
   ) {}
 
   public async validate(
@@ -54,10 +57,14 @@ export class VisitsService {
               .where(eq(loyaltyPrograms.id, replayed.programId))
               .limit(1)
           : [];
+        const passRows = replayed.passId
+          ? await tx.select().from(clientPasses).where(eq(clientPasses.id, replayed.passId)).limit(1)
+          : [];
         return {
           visit: replayed,
           card: cardRows[0] ?? null,
           program: programRows[0] ?? null,
+          pass: passRows[0] ?? null,
           client,
           rewardEarned: replayed.rewardEarned,
           idempotentReplay: true,
@@ -243,6 +250,7 @@ export class VisitsService {
           programId: program.id,
           serviceId: input.serviceId ?? null,
           cardId: card.id,
+          passId: input.passId ?? null,
           performedByMembershipId: membershipId,
           visitedAt,
           amountXaf: input.amountXaf ?? null,
@@ -274,6 +282,20 @@ export class VisitsService {
         if (updatedCard[0]) card = updatedCard[0];
       }
 
+      // 5 bis. Décompte d'une séance de forfait prépayé (même transaction que la visite)
+      let pass: typeof clientPasses.$inferSelect | null = null;
+      if (input.passId) {
+        const consumed = await this.passesService.consumeForVisit(tx, {
+          salonId,
+          clientId: client.id,
+          passId: input.passId,
+          visitId: visit.id,
+          serviceId: input.serviceId ?? null,
+          actorUserId,
+        });
+        pass = consumed.pass;
+      }
+
       const lastVisitAt = client.lastVisitAt
         ? new Date(Math.max(client.lastVisitAt.getTime(), visitedAt.getTime()))
         : visitedAt;
@@ -292,6 +314,7 @@ export class VisitsService {
           clientId: client.id,
           cardId: card.id,
           programId: program.id,
+          passId: visit.passId,
           amountXaf: visit.amountXaf,
           isPaid: visit.isPaid,
           stampsAwarded,
@@ -421,7 +444,7 @@ export class VisitsService {
         }
       }
 
-      return { visit, card, program, client, rewardEarned, idempotentReplay: false };
+      return { visit, card, program, pass, client, rewardEarned, idempotentReplay: false };
     });
   }
 
@@ -535,6 +558,16 @@ export class VisitsService {
         }
       }
 
+      let pass: typeof clientPasses.$inferSelect | null = null;
+      if (visit.passId) {
+        pass = await this.passesService.refundForVisit(tx, {
+          salonId,
+          visitId,
+          passId: visit.passId,
+          actorUserId,
+        });
+      }
+
       const latest = await tx
         .select({ visitedAt: visits.visitedAt })
         .from(visits)
@@ -565,10 +598,12 @@ export class VisitsService {
           stampsReversed: visit.stampsAwarded,
           pointsReversed: visit.pointsAwarded,
           rewardReversed: visit.rewardEarned,
+          passId: visit.passId,
+          passRefunded: Boolean(pass),
         },
       });
 
-      return { visit: cancelled, card };
+      return { visit: cancelled, card, pass };
     });
   }
 }

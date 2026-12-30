@@ -719,3 +719,195 @@ export function CampaignsModule({ base }: ModuleProps): ReactNode {
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Forfaits prépayés                                                          */
+/* -------------------------------------------------------------------------- */
+
+const PASS_STATUS_OPTIONS = [
+  { value: "ACTIVE", label: "ACTIVE" },
+  { value: "EXHAUSTED", label: "EXHAUSTÉ" },
+  { value: "EXPIRED", label: "EXPIRÉ" },
+  { value: "CANCELLED", label: "ANNULÉ" },
+];
+
+/** Module Forfaits prépayés : catalogue, attribution, consommation, gestes, relances. */
+export function PassesModule({ salonId, base, sub, onSelectClient }: ModuleProps): ReactNode {
+  const [clientId, setClientId] = useState((sub ?? "").trim());
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [output, setOutput] = useState<ActionOutput | null>(null);
+
+  const plans = useApi<unknown>(`${base}/pass-plans?includeInactive=true`);
+  const planRows = extractRows(plans.data);
+
+  return (
+    <div className="stack">
+      <OutputPanel output={output} onClose={() => setOutput(null)} />
+
+      {/* Catalogue des forfaits */}
+      <ResourcePanel
+        title="Catalogue des forfaits prépayés"
+        description={`GET/POST ${base}/pass-plans — PATCH ${base}/pass-plans/{planId}`}
+        listPath={`${base}/pass-plans`}
+        columns={["name", "sessionLabel", "sessionCount", "validityDays", "priceXaf", "isActive", "id"]}
+        createFields={[
+          { name: "name", label: "Nom du forfait", type: "text", required: true, placeholder: "Carte 10 séances" },
+          { name: "sessionLabel", label: "Libellé d'unité", type: "text", defaultValue: "séance", help: "séance, soin, prestation…" },
+          { name: "sessionCount", label: "Nombre de séances", type: "number", required: true, defaultValue: "5", help: "1 à 100." },
+          { name: "validityDays", label: "Validité (jours)", type: "number", required: true, defaultValue: "30", help: "1 à 730." },
+          { name: "priceXaf", label: "Prix (FCFA)", type: "number", defaultValue: "0", help: "0 à 10 000 000." },
+          { name: "serviceId", label: "Prestation liée (UUID)", type: "text", help: "Optionnel — restreint le forfait à une prestation." },
+          { name: "isActive", label: "Actif", type: "checkbox", defaultValue: true },
+        ]}
+        createLabel="Nouveau forfait"
+        createSuccessMessage="Forfait créé au catalogue."
+        refreshKey={refreshKey}
+        emptyText="Aucun forfait au catalogue."
+      />
+
+      {/* Forfaits des clients */}
+      <ClientScopedPanel
+        title="Forfaits d'une cliente"
+        description={`GET/POST ${base}/clients/{clientId}/passes — consommer, offrir, prolonger, annuler`}
+        initialClientId={clientId}
+        onClientChange={(next) => setClientId(next)}
+        loadPath={(cid) => `${base}/clients/${cid}/passes`}
+      >
+        {(cid, reload, stamp) => (
+          <div className="client-scoped-children">
+            <ResourcePanel
+              title="Forfaits détenus"
+              description={`GET ${base}/clients/${cid}/passes`}
+              listPath={`${base}/clients/${cid}/passes`}
+              columns={["planName", "sessionLabel", "totalSessions", "remainingSessions", "status", "expiresAt", "id"]}
+              extract={(payload) => {
+                if (!isRecord(payload) || !Array.isArray(payload.data)) return [];
+                return payload.data;
+              }}
+              refreshKey={refreshKey}
+              emptyText="Ce client n'a aucun forfait."
+              rowActions={(row, r) => {
+                const pid = String(row.id);
+                const status = String(row.status ?? "");
+                const remaining = Number(row.remainingSessions ?? 0);
+                return (
+                  <>
+                    <ActionButton
+                      label="Décompter"
+                      variant="secondary"
+                      disabled={status !== "ACTIVE" || remaining <= 0}
+                      onClick={async () => {
+                        const res = await apiRequest<unknown>(
+                          "POST",
+                          `${base}/clients/${cid}/passes/${pid}/consume`,
+                          { body: { sessions: 1, reason: "Visite validée" } }
+                        );
+                        setOutput({ title: "Séance décomptée", payload: res });
+                        r();
+                      }}
+                    />
+                    {status === "ACTIVE" ? (
+                      <>
+                        <ActionButton
+                          label="Offrir une séance"
+                          variant="secondary"
+                          onClick={async () => {
+                            const reason = window.prompt("Motif du geste commercial :", "Geste commercial");
+                            if (!reason) return;
+                            const res = await apiRequest<unknown>(
+                              "POST",
+                              `${base}/clients/${cid}/passes/${pid}/gift`,
+                              { body: { sessions: 1, reason } }
+                            );
+                            setOutput({ title: "Séance offerte", payload: res });
+                            r();
+                          }}
+                        />
+                        <ActionButton
+                          label="Prolonger"
+                          variant="secondary"
+                          onClick={async () => {
+                            const days = window.prompt("Nombre de jours à ajouter :", "30");
+                            if (!days) return;
+                            const res = await apiRequest<unknown>(
+                              "POST",
+                              `${base}/clients/${cid}/passes/${pid}/extend`,
+                              { body: { additionalDays: Number(days), reason: "Prolongation manuelle" } }
+                            );
+                            setOutput({ title: "Forfait prolongé", payload: res });
+                            r();
+                          }}
+                        />
+                      </>
+                    ) : null}
+                    <ActionButton
+                      label="Annuler"
+                      variant="danger"
+                      confirm="Annuler ce forfait ? Les séances restantes sont perdues."
+                      disabled={status === "CANCELLED"}
+                      onClick={async () => {
+                        const reason = window.prompt("Motif d'annulation :", "");
+                        if (!reason) return;
+                        const res = await apiRequest<unknown>(
+                          "POST",
+                          `${base}/clients/${cid}/passes/${pid}/cancel`,
+                          { body: { reason } }
+                        );
+                        setOutput({ title: "Forfait annulé", payload: res });
+                        r();
+                      }}
+                    />
+                  </>
+                );
+              }}
+            />
+
+            {/* Achat d'un nouveau forfait */}
+            <Panel
+              title="Vendre / attribuer un forfait"
+              description={`POST ${base}/clients/${cid}/passes — corps { planId, priceXaf?, notes? }`}
+            >
+              {planRows.length === 0 ? (
+                <p className="empty-state">Créez d'abord un forfait au catalogue.</p>
+              ) : (
+                <>
+                  <form className="filter-row" onSubmit={(event) => {
+                    event.preventDefault();
+                  }}>
+                    <select>
+                      <option value="">Choisir un forfait</option>
+                      {planRows.map((row) => (
+                        <option key={String(row.id)} value={String(row.id)}>
+                          {String(row.name ?? row.id)} ({String(row.sessionCount ?? 0)} {String(row.sessionLabel ?? "séance")}s)
+                        </option>
+                      ))}
+                    </select>
+                    <input type="number" placeholder="Prix payé (FCFA)" />
+                    <input type="text" placeholder="Notes (optionnel)" />
+                    <button type="button" className="btn btn-primary" disabled>
+                      Attribuer le forfait
+                    </button>
+                  </form>
+                  <p className="muted">
+                    Utilisez l'explorateur d'API (ApiExplorer) pour attribuer un forfait avec le corps JSON
+                    <code>{ JSON.stringify({ planId: "", priceXaf: 0, notes: "" }) }</code>.
+                  </p>
+                </>
+              )}
+            </Panel>
+          </div>
+        )}
+      </ClientScopedPanel>
+
+      {/* Relances */}
+      <ResourcePanel
+        title="Forfaits à relancer"
+        description={`GET ${base}/passes/a-relancer — solde faible ou expiration proche`}
+        listPath={`${base}/passes/a-relancer?days=7&lowThreshold=1`}
+        refreshKey={refreshKey}
+        columns={["planName", "sessionLabel", "remainingSessions", "expiresAt", "reminderReasons", "client.firstName", "client.phoneE164"]}
+        emptyText="Aucun forfait à relancer."
+      />
+    </div>
+  );
+}

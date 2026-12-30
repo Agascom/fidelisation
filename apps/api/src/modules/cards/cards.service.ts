@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, lte, ne } from "drizzle-orm";
 import {
   AppError,
   type UpdateCardConsentsInput,
@@ -6,6 +6,7 @@ import {
 import type { AppDatabase } from "../../config/db";
 import type { AppEnv } from "../../config/env";
 import {
+  clientPasses,
   clients,
   consents,
   loyaltyCards,
@@ -405,7 +406,20 @@ export class CardsService {
       throw AppError.notFound("CARD_NOT_FOUND", "Carte introuvable ou révoquée.");
     }
 
-    const [consentRows, visitRows] = await Promise.all([
+    // Forfaits prépayés : on marque d'abord ceux dont la date de fin est dépassée.
+    await this.db
+      .update(clientPasses)
+      .set({ status: "EXPIRED", updatedAt: new Date() })
+      .where(
+        and(
+          eq(clientPasses.salonId, found.card.salonId),
+          eq(clientPasses.clientId, found.client.id),
+          eq(clientPasses.status, "ACTIVE"),
+          lte(clientPasses.expiresAt, new Date())
+        )
+      );
+
+    const [consentRows, visitRows, passRows] = await Promise.all([
       this.db
         .select()
         .from(consents)
@@ -432,6 +446,26 @@ export class CardsService {
         )
         .orderBy(desc(visits.visitedAt))
         .limit(20),
+      this.db
+        .select({
+          id: clientPasses.id,
+          planName: clientPasses.planName,
+          sessionLabel: clientPasses.sessionLabel,
+          totalSessions: clientPasses.totalSessions,
+          remainingSessions: clientPasses.remainingSessions,
+          expiresAt: clientPasses.expiresAt,
+          purchasedAt: clientPasses.purchasedAt,
+          status: clientPasses.status,
+        })
+        .from(clientPasses)
+        .where(
+          and(
+            eq(clientPasses.salonId, found.card.salonId),
+            eq(clientPasses.clientId, found.client.id),
+            ne(clientPasses.status, "CANCELLED")
+          )
+        )
+        .orderBy(asc(clientPasses.expiresAt)),
     ]);
 
     const consent = consentRows[0];
@@ -464,6 +498,7 @@ export class CardsService {
         marketingOptIn: consent?.marketingOptIn ?? false,
       },
       visits: visitRows,
+      passes: passRows,
       cardUrl,
       qrUrl: `/api/v1/cards/${encodeURIComponent(token)}/qr`,
     };

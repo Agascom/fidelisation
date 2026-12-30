@@ -31,6 +31,17 @@ interface CardConsents {
   marketingOptIn: boolean;
 }
 
+interface CardPass {
+  id?: string;
+  planName?: string | null;
+  sessionLabel?: string | null;
+  totalSessions?: number | null;
+  remainingSessions?: number | null;
+  expiresAt?: string | null;
+  purchasedAt?: string | null;
+  status?: string | null;
+}
+
 interface CardData {
   brandName: string;
   salon: CardSalon | null;
@@ -43,6 +54,7 @@ interface CardData {
   };
   consents?: CardConsents;
   visits: CardVisit[];
+  passes: CardPass[];
   qrUrl: string;
 }
 
@@ -231,6 +243,30 @@ const styles: Record<string, CSSProperties> = {
   successText: { color: "#16653F", fontSize: 13.5, margin: "8px 0 0" },
   loading: { textAlign: "center", color: "#555", fontSize: 14, padding: "24px 0" },
   noVisits: { fontSize: 14, color: "#555", marginTop: 8 },
+  noPasses: { fontSize: 14, color: "#555", marginTop: 8 },
+  passItem: {
+    padding: "12px 0",
+    borderBottom: "1px solid #E2E8F0",
+    fontSize: 14,
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+  },
+  passTop: { display: "flex", justifyContent: "space-between", gap: 12 },
+  passPlan: { fontWeight: 600, color: "#102A43" },
+  passSessions: { color: "#102A43", whiteSpace: "nowrap" },
+  passMeta: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  passStatusBadge: {
+    fontSize: 11.5,
+    fontWeight: 700,
+    padding: "2px 8px",
+    borderRadius: 999,
+    color: "#FFFFFF",
+  },
+  passStatusActive: { background: "#16653F" },
+  passStatusExhausted: { background: "#7C5A10" },
+  passStatusExpired: { background: "#DC2626" },
+  passStatusCancelled: { background: "#6B7280" },
   changeCardBtn: {
     background: "transparent",
     border: "1px solid #CBD5E1",
@@ -471,6 +507,57 @@ function CardApp() {
                 </div>
               </li>
             ))}
+          </ul>
+        )}
+      </div>
+
+      <div style={styles.panel}>
+        <h3 style={styles.sectionTitle}>Vos forfaits prépayés</h3>
+        {card.passes.length === 0 ? (
+          <p style={styles.noPasses}>Aucun forfait prépayé pour l&apos;instant.</p>
+        ) : (
+          <ul style={styles.visitList}>
+            {card.passes.map((p) => {
+              const status = String(p.status ?? "").toUpperCase();
+              const statusStyle = status === "ACTIVE"
+                ? styles.passStatusActive
+                : status === "EXHAUSTED"
+                  ? styles.passStatusExhausted
+                  : status === "EXPIRED"
+                    ? styles.passStatusExpired
+                    : styles.passStatusCancelled;
+              const expiresAt = p.expiresAt ? new Date(p.expiresAt) : null;
+              const isExpired = expiresAt ? expiresAt.getTime() <= Date.now() : false;
+              return (
+                <li key={p.id ?? ""} style={styles.passItem}>
+                  <div style={styles.passTop}>
+                    <span style={styles.passPlan}>
+                      {p.planName ?? "Forfait"}
+                      {p.sessionLabel ? ` · ${p.totalSessions} ${p.sessionLabel}(s)` : ""}
+                    </span>
+                    <span
+                      style={{
+                        ...styles.passStatusBadge,
+                        ...statusStyle,
+                      }}
+                    >
+                      {status === "ACTIVE" && isExpired ? "EXPIRÉ" : status}
+                    </span>
+                  </div>
+                  <div style={styles.passMeta}>
+                    <span style={styles.passSessions}>
+                      {p.remainingSessions} / {p.totalSessions} restante(s)
+                    </span>
+                    {expiresAt ? (
+                      <span>Expire le {expiresAt.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}</span>
+                    ) : null}
+                    {p.purchasedAt ? (
+                      <span>Acheté le {new Date(p.purchasedAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}</span>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

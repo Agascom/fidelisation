@@ -21,6 +21,7 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
       { name: "Catalog" },
       { name: "Cards" },
       { name: "Visits" },
+      { name: "Passes" },
       { name: "Referrals" },
       { name: "Redemptions" },
       { name: "Appointments" },
@@ -901,6 +902,7 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
                     clientId: { type: "string", format: "uuid" },
                     programId: { type: "string", format: "uuid" },
                     cardId: { type: "string", format: "uuid" },
+                    passId: { type: "string", format: "uuid" },
                     serviceId: { type: "string", format: "uuid" },
                     visitedAt: { type: "string", format: "date-time" },
                     amountXaf: { type: "integer" },
@@ -939,6 +941,269 @@ export function createOpenApiDocument(env: AppEnv): Record<string, unknown> {
             },
           },
           responses: { "200": { description: "Visite annulée" } },
+        },
+      },
+      // ---- Forfaits prépayés (cartes d'abonnement) ----
+      "/api/v1/salons/{salonId}/pass-plans": {
+        get: {
+          tags: ["Passes"],
+          summary: "Lister les forfaits prépayés du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "includeInactive", in: "query", schema: { type: "string", enum: ["true", "false"] } },
+          ],
+          responses: { "200": { description: "Catalogue des forfaits" } },
+        },
+        post: {
+          tags: ["Passes"],
+          summary: "Créer un forfait prépayé (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "salonId", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "sessionCount", "validityDays"],
+                  properties: {
+                    name: { type: "string" },
+                    description: { type: "string" },
+                    sessionLabel: { type: "string", default: "séance" },
+                    sessionCount: { type: "integer", minimum: 1, maximum: 100 },
+                    validityDays: { type: "integer", minimum: 1, maximum: 730 },
+                    priceXaf: { type: "integer", minimum: 0 },
+                    serviceId: { type: "string", format: "uuid" },
+                    isActive: { type: "boolean", default: true },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Forfait créé" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/pass-plans/{planId}": {
+        patch: {
+          tags: ["Passes"],
+          summary: "Modifier un forfait prépayé (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "planId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    description: { type: "string", nullable: true },
+                    sessionLabel: { type: "string" },
+                    sessionCount: { type: "integer" },
+                    validityDays: { type: "integer" },
+                    priceXaf: { type: "integer" },
+                    serviceId: { type: "string", format: "uuid", nullable: true },
+                    isActive: { type: "boolean" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Forfait modifié" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/passes": {
+        get: {
+          tags: ["Passes"],
+          summary: "Lister les forfaits détenus par les clientes du salon",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["ACTIVE", "EXHAUSTED", "EXPIRED", "CANCELLED"] } },
+            { name: "clientId", in: "query", schema: { type: "string", format: "uuid" } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": { description: "Forfaits du salon" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/passes/a-relancer": {
+        get: {
+          tags: ["Passes"],
+          summary: "Forfaits actifs à relancer (solde faible ou expiration proche)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "days", in: "query", schema: { type: "integer", minimum: 1, maximum: 60 } },
+            { name: "lowThreshold", in: "query", schema: { type: "integer", minimum: 1, maximum: 10 } },
+          ],
+          responses: { "200": { description: "Forfaits à relancer" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes": {
+        get: {
+          tags: ["Passes"],
+          summary: "Lister les forfaits d'une cliente",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["ACTIVE", "EXHAUSTED", "EXPIRED", "CANCELLED"] } },
+          ],
+          responses: { "200": { description: "Forfaits de la cliente" } },
+        },
+        post: {
+          tags: ["Passes"],
+          summary: "Vendre / attribuer un forfait à une cliente (gérant ou employé)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["planId"],
+                  properties: {
+                    planId: { type: "string", format: "uuid" },
+                    purchasedAt: { type: "string", format: "date-time" },
+                    expiresAt: { type: "string", format: "date-time" },
+                    priceXaf: { type: "integer", minimum: 0 },
+                    notes: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "201": { description: "Forfait attribué (mouvement PURCHASE)" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}": {
+        get: {
+          tags: ["Passes"],
+          summary: "Détail d'un forfait et de ses mouvements",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "passId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Forfait et journal des mouvements" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/consume": {
+        post: {
+          tags: ["Passes"],
+          summary: "Décompter une ou plusieurs séances d'un forfait",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "passId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    sessions: { type: "integer", minimum: 1, maximum: 50, default: 1 },
+                    reason: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Séance(s) décomptée(s)" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/gift": {
+        post: {
+          tags: ["Passes"],
+          summary: "Offrir une ou plusieurs séances (gérant uniquement, motif obligatoire)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "passId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["reason"],
+                  properties: {
+                    sessions: { type: "integer", minimum: 1, maximum: 50, default: 1 },
+                    reason: { type: "string", minLength: 3, maxLength: 300 },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Séance(s) offerte(s)" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/extend": {
+        post: {
+          tags: ["Passes"],
+          summary: "Prolonger la date de fin d'un forfait (gérant uniquement)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "passId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    additionalDays: { type: "integer", minimum: 1, maximum: 730 },
+                    expiresAt: { type: "string", format: "date-time" },
+                    reason: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Forfait prolongé" } },
+        },
+      },
+      "/api/v1/salons/{salonId}/clients/{clientId}/passes/{passId}/cancel": {
+        post: {
+          tags: ["Passes"],
+          summary: "Annuler un forfait (gérant uniquement, motif obligatoire)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "salonId", in: "path", required: true, schema: { type: "string" } },
+            { name: "clientId", in: "path", required: true, schema: { type: "string" } },
+            { name: "passId", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["reason"],
+                  properties: { reason: { type: "string", minLength: 3, maxLength: 300 } },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Forfait annulé" } },
         },
       },
       // ---- Parrainage ----

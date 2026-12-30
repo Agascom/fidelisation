@@ -10,6 +10,9 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         skipWaiting: true,
+        // config.js est la configuration de déploiement (adresse API) : toujours
+        // lu depuis le réseau pour qu'une modification s'applique sans vider le cache PWA.
+        globIgnores: ["**/config.js"],
       },
       manifest: {
         name: "FideliSalon - Carte de fidélité",

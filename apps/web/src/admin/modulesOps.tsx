@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { API_URL, apiRequest, errorMessage } from "./api";
+import { apiRequest, errorMessage, getApiUrl } from "./api";
 import { DynamicForm, ResourcePanel, type FieldDef } from "./forms";
 import { BENEFIT_TYPE_OPTIONS } from "./SalonsSection";
 import {
@@ -250,7 +250,7 @@ export function CardsModule({ base, sub, onSelectClient }: CardsModuleProps): Re
               <h4>QR code</h4>
               <img
                 className="qr-preview"
-                src={`${API_URL}/api/v1/cards/${encodeURIComponent(publicToken.trim())}/qr`}
+                src={`${getApiUrl()}/api/v1/cards/${encodeURIComponent(publicToken.trim())}/qr`}
                 alt="QR code de la carte"
               />
               <DynamicForm

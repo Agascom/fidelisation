@@ -1250,6 +1250,52 @@
   color: #2a5d9f;
 }
 
+.link-button {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: #2a5d9f;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.api-config {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #d9e2ec;
+  border-radius: 10px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.api-config label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #334e68;
+}
+
+.api-config p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.api-config input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 14px;
+  background: #ffffff;
+}
+
+.api-config .btn {
+  align-self: flex-start;
+}
+
 /* -------------------------------------------------------------- Responsive */
 
 @media (max-width: 1080px) {

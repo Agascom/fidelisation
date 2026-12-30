@@ -6,8 +6,9 @@
  * - Rafraîchissement automatique et unique sur réponse 401.
  */
 
-export const API_URL: string =
-  (import.meta.env.VITE_PUBLIC_API_URL as string | undefined) ?? "http://localhost:3000";
+import { getApiUrl, setApiUrl } from "../apiConfig";
+
+export { getApiUrl, setApiUrl };
 
 export interface AuthTokens {
   accessToken: string;
@@ -126,7 +127,7 @@ export interface RequestOptions {
 }
 
 export function buildUrl(path: string, query?: QueryParams): string {
-  const base = /^https?:\/\//i.test(path) ? path : `${API_URL}${path}`;
+  const base = /^https?:\/\//i.test(path) ? path : `${getApiUrl()}${path}`;
   if (!query) return base;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {

@@ -8,7 +8,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "build": "pnpm --filter @fideli/shared build && pnpm --filter @fideli/api build",
+    "build": "pnpm --filter @fideli/shared build && pnpm --filter @fideli/api build && pnpm --filter @fideli/web build",
+    "dev": "node scripts/dev.cjs",
     "typecheck": "pnpm --filter @fideli/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm --filter @fideli/shared build && pnpm -r --if-present test",
     "dev:api": "pnpm --filter @fideli/shared build && pnpm --filter @fideli/api dev",

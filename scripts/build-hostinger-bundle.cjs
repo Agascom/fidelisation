@@ -67,6 +67,7 @@ const prodPkg = {
     start: "node dist/server.js",
     migrate: "node dist/db/migrate.js",
     seed: "node dist/db/seed/seed.js",
+    superadmin: "node dist/scripts/superadmin.js",
   },
   dependencies: deps,
 };
@@ -92,8 +93,10 @@ fs.writeFileSync(
     "     npm rebuild argon2   (si le module natif n'est pas charge automatiquement)",
     "     node check-db-connection.cjs",
     "     npm run migrate",
-    "     npm run seed   (premiere fois uniquement ; exige SEED_* dans l'environnement)",
-    "6. Guide complet : docs/deployment-hostinger-api.md du depot.",
+    "     npm run superadmin   (cree le super admin : email, nom, mot de passe masque)",
+    "     npm run seed   (optionnel : donnees de demonstration + super admin via SEED_*)",
+    "6. Le super admin peut aussi etre cree depuis le navigateur sur /#admin (Premiere installation).",
+    "7. Guide complet : docs/deployment-hostinger-api.md du depot.",
     "",
   ].join("\n"),
   "utf8"

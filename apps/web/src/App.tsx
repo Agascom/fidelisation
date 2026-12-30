@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import AdminApp from "./admin/AdminApp";
-
-const PUBLIC_API_URL = (import.meta.env.VITE_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+import { getApiUrl } from "./apiConfig";
 
 interface CardVisit {
   id?: string;
@@ -48,7 +47,7 @@ interface CardData {
 }
 
 async function fetchCard(token: string): Promise<CardData> {
-  const res = await fetch(`${PUBLIC_API_URL}/api/v1/cards/${encodeURIComponent(token)}`, {
+  const res = await fetch(`${getApiUrl()}/api/v1/cards/${encodeURIComponent(token)}`, {
     headers: { Accept: "application/json" },
   });
   if (!res.ok) {
@@ -62,7 +61,7 @@ async function fetchCard(token: string): Promise<CardData> {
 }
 
 async function patchConsents(token: string, consents: CardConsents): Promise<void> {
-  const res = await fetch(`${PUBLIC_API_URL}/api/v1/cards/${encodeURIComponent(token)}/consents`, {
+  const res = await fetch(`${getApiUrl()}/api/v1/cards/${encodeURIComponent(token)}/consents`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(consents),
@@ -369,7 +368,7 @@ function CardApp() {
 
   const qrSrc = /^https?:\/\//i.test(card.qrUrl)
     ? card.qrUrl
-    : `${PUBLIC_API_URL}${card.qrUrl.startsWith("/") ? "" : "/"}${card.qrUrl}`;
+    : `${getApiUrl()}${card.qrUrl.startsWith("/") ? "" : "/"}${card.qrUrl}`;
   const clientFirstName = card.client?.firstName ?? "";
   const program = card.program;
   const isPoints = program?.type === "POINTS";

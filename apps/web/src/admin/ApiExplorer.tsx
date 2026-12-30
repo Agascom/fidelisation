@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  API_URL,
   apiRequestRaw,
   errorMessage,
+  getApiUrl,
   type HttpMethod,
   type QueryParams,
   type RawApiResult,
@@ -273,17 +273,19 @@ export function ApiExplorerScreen(): ReactNode {
       });
   };
 
+  const apiUrl = getApiUrl();
+
   return (
     <div className="explorer">
       <Panel
         title="Explorateur d'API"
-        description={`${endpoints.length} endpoints chargés depuis ${API_URL}/openapi.json — les requêtes utilisent votre session super admin.`}
+        description={`${endpoints.length} endpoints chargés depuis ${apiUrl}/openapi.json — les requêtes utilisent votre session super admin.`}
         actions={
           <>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate("#admin/system")}>
               ← Système
             </button>
-            <a className="btn btn-ghost btn-sm" href={`${API_URL}/docs`} target="_blank" rel="noreferrer">
+            <a className="btn btn-ghost btn-sm" href={`${apiUrl}/docs`} target="_blank" rel="noreferrer">
               Documentation ReDoc ↗
             </a>
             <button type="button" className="btn btn-ghost btn-sm" onClick={docState.reload} disabled={docState.loading}>

@@ -58,26 +58,33 @@ export function createApp({ db, pool, env }: CreateAppDeps): Express {
   app.use(requestLoggerMiddleware);
 
   const allowedOrigins = getCorsOrigins(env);
+  const localOriginPattern = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+  const localHostPattern = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
   app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
-          callback(null, true);
-          return;
-        }
-        callback(null, false);
-      },
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: [
-        "Content-Type",
-        "Authorization",
-        "X-Request-Id",
-        "X-Cron-Secret",
-        "X-Internal-Timestamp",
-        "X-Internal-Signature",
-        "X-Device-Name",
-      ],
-      maxAge: 600,
+    cors((req, callback) => {
+      const origin = req.header("Origin");
+      // En développement local, l'API est appelée via localhost : on accepte
+      // alors les origines localhost (Vite, preview) même si CORS_ORIGINS
+      // ne contient que les domaines de production.
+      const localDevOrigin = Boolean(
+        origin && localOriginPattern.test(origin) && localHostPattern.test(req.headers.host ?? "")
+      );
+      const allowed = !origin || allowedOrigins.includes(origin) || localDevOrigin;
+      callback(null, {
+        origin: allowed ? (origin ?? true) : false,
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: [
+          "Content-Type",
+          "Authorization",
+          "X-Request-Id",
+          "X-Cron-Secret",
+          "X-Internal-Timestamp",
+          "X-Internal-Signature",
+          "X-Device-Name",
+        ],
+        maxAge: 600,
+      });
     })
   );
 

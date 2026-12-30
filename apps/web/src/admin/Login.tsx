@@ -1,28 +1,51 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { errorMessage, getSetupStatus, login, setupSuperAdmin } from "./api";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  errorMessage,
+  getApiUrl,
+  getSetupStatus,
+  login,
+  setApiUrl,
+  setupSuperAdmin,
+} from "./api";
 import { ErrorBanner } from "./ui";
 
 type LoginMode = "checking" | "login" | "setup";
+
+const SETUP_CHECK_TIMEOUT_MS = 8000;
 
 /**
  * Écran d'entrée de l'espace Super Admin.
  * - Première installation (aucun super admin en base) : formulaire de création du compte.
  * - Sinon : formulaire de connexion classique.
+ * - L'adresse de l'API est configurable ici sans reconstruire le site.
  */
 export function LoginScreen() {
   const [mode, setMode] = useState<LoginMode>("checking");
+  const [checkNonce, setCheckNonce] = useState(0);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [setupEmail, setSetupEmail] = useState("");
   const [setupPassword, setSetupPassword] = useState("");
   const [setupConfirm, setSetupConfirm] = useState("");
+  const [apiUrlInput, setApiUrlInput] = useState(() => getApiUrl());
+  const [showApiConfig, setShowApiConfig] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    getSetupStatus()
+    let timer = 0;
+    setMode("checking");
+
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(
+        () => reject(new Error("Le serveur ne répond pas (délai dépassé).")),
+        SETUP_CHECK_TIMEOUT_MS
+      );
+    });
+
+    Promise.race([getSetupStatus(), timeout])
       .then((status) => {
         if (!cancelled) setMode(status.needsSetup ? "setup" : "login");
       })
@@ -30,13 +53,19 @@ export function LoginScreen() {
         if (cancelled) return;
         setMode("login");
         setError(
-          `Impossible de vérifier si la plateforme est déjà installée : ${errorMessage(err)}`
+          `Impossible de joindre l'API FideliSalon (${getApiUrl()}) : ${errorMessage(err)}`
         );
+        setShowApiConfig(true);
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
       });
+
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [checkNonce]);
 
   const submitLogin = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -82,6 +111,60 @@ export function LoginScreen() {
       });
   };
 
+  const applyApiUrl = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const value = apiUrlInput.trim();
+    if (value && !/^https?:\/\//i.test(value)) {
+      setError("L'adresse de l'API doit commencer par http:// ou https://.");
+      return;
+    }
+    setApiUrl(value);
+    setError(null);
+    setShowApiConfig(false);
+    setCheckNonce((nonce) => nonce + 1);
+  };
+
+  const apiConfig: ReactNode = showApiConfig ? (
+    <form className="api-config" onSubmit={applyApiUrl}>
+      <label htmlFor="api-url-input">Adresse de l'API</label>
+      <p className="muted">
+        Par exemple <code>https://api.mondomaine.com</code>. Laissez vide pour revenir à l'adresse
+        par défaut.
+      </p>
+      <input
+        id="api-url-input"
+        type="url"
+        placeholder="https://api.mondomaine.com"
+        value={apiUrlInput}
+        onChange={(event) => setApiUrlInput(event.target.value)}
+        disabled={busy}
+      />
+      <button type="submit" className="btn btn-secondary btn-sm" disabled={busy}>
+        Enregistrer et réessayer
+      </button>
+    </form>
+  ) : null;
+
+  const footer = (
+    <>
+      <p className="login-footer">
+        <a href="./">← Retour à la carte client</a>
+        {" · "}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setApiUrlInput(getApiUrl());
+            setShowApiConfig((visible) => !visible);
+          }}
+        >
+          {showApiConfig ? "Masquer l'adresse de l'API" : "Configurer l'adresse de l'API"}
+        </button>
+      </p>
+      {apiConfig}
+    </>
+  );
+
   if (mode === "checking") {
     return (
       <div className="login-page">
@@ -94,6 +177,10 @@ export function LoginScreen() {
             </div>
           </div>
           <p className="login-intro">Vérification de l'installation…</p>
+          <p className="login-intro muted">
+            API : <code>{getApiUrl()}</code>
+          </p>
+          {footer}
         </div>
       </div>
     );
@@ -168,9 +255,7 @@ export function LoginScreen() {
               {busy ? "Création…" : "Créer mon compte et ouvrir la console"}
             </button>
           </form>
-          <p className="login-footer">
-            <a href="./">← Retour à la carte client</a>
-          </p>
+          {footer}
         </div>
       </div>
     );
@@ -220,9 +305,7 @@ export function LoginScreen() {
             {busy ? "Connexion…" : "Se connecter"}
           </button>
         </form>
-        <p className="login-footer">
-          <a href="./">← Retour à la carte client</a>
-        </p>
+        {footer}
       </div>
     </div>
   );

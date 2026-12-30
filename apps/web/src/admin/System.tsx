@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { API_URL } from "./api";
+import { getApiUrl } from "./api";
 import { ErrorBanner, JsonView, Panel, Spinner, navigate, useApi } from "./ui";
 
 /** Système : état des routes de santé et accès à la documentation OpenAPI. */
 export function SystemScreen(): ReactNode {
+  const apiUrl = getApiUrl();
   const health = useApi<unknown>("/health");
   const healthDb = useApi<unknown>("/health/db");
 
@@ -50,25 +51,28 @@ export function SystemScreen(): ReactNode {
         </p>
       </Panel>
 
-      <Panel title="Point d'accès API" description="Configuré via VITE_PUBLIC_API_URL au build du frontend.">
+      <Panel
+        title="Point d'accès API"
+        description="Défini par apps/web/dist/config.js, la variable VITE_PUBLIC_API_URL au build, ou l'écran de connexion."
+      >
         <div className="kv-grid">
           <div>
             <span className="kv-label">URL de base de l'API</span>
-            <span className="kv-value kv-mono">{API_URL}</span>
+            <span className="kv-value kv-mono">{apiUrl}</span>
           </div>
           <div>
             <span className="kv-label">Documentation interactive</span>
             <span className="kv-value">
-              <a href={`${API_URL}/docs`} target="_blank" rel="noreferrer">
-                {API_URL}/docs ↗
+              <a href={`${apiUrl}/docs`} target="_blank" rel="noreferrer">
+                {apiUrl}/docs ↗
               </a>
             </span>
           </div>
           <div>
             <span className="kv-label">Spécification OpenAPI 3.1</span>
             <span className="kv-value">
-              <a href={`${API_URL}/openapi.json`} target="_blank" rel="noreferrer">
-                {API_URL}/openapi.json ↗
+              <a href={`${apiUrl}/openapi.json`} target="_blank" rel="noreferrer">
+                {apiUrl}/openapi.json ↗
               </a>
             </span>
           </div>

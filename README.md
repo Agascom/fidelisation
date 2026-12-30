@@ -120,8 +120,9 @@ Pour un démarrage **local avec une base Neon de développement**, remplissez da
 |---|---|
 | `pnpm install` | Installe les dépendances exactes du workspace |
 | `pnpm typecheck` | Build de `@fideli/shared` + vérification TypeScript stricte de `shared` et d'`api` (incluant `tests/**/*.test.ts` via `tsconfig.test.json`) |
-| `pnpm build` | Compile `packages/shared` et `apps/api` en CommonJS dans `dist/` et copie les migrations SQL dans `apps/api/dist/db/migrations` |
-| `pnpm test` | Lance tous les tests (**43 tests** : 9 unitaires dans `@fideli/shared` + 34 unitaires/intégration dans `@fideli/api` sur PostgreSQL 17 réel) |
+| `pnpm build` | Compile `packages/shared`, `apps/api` (CommonJS dans `dist/`, migrations copiées) et le frontend `apps/web` (dossier `apps/web/dist`) |
+| `pnpm test` | Lance tous les tests (**44 tests** : 9 unitaires dans `@fideli/shared` + 35 unitaires/intégration dans `@fideli/api` sur PostgreSQL 17 réel) |
+| `pnpm dev` | Démarre en un seul terminal l'API (`http://localhost:3000`) et le frontend (`http://localhost:5173`) |
 | `pnpm db:migrate` | Applique les migrations Drizzle versionnées sur **`DIRECT_URL`** (via `tsx`, lit `apps/api/.env`) |
 | `pnpm db:seed` | Lance le seed idempotent sur **`DIRECT_URL`** (exécute les migrations d'abord, puis crée les données de démo) |
 | `pnpm superadmin` | Crée un super administrateur ou réinitialise son mot de passe (demande email, nom et mot de passe ; options `--email`, `--password`, `--name`) |
@@ -130,7 +131,7 @@ Pour un démarrage **local avec une base Neon de développement**, remplissez da
 | `pnpm start:api` | Démarre l'API compilée (`node dist/server.js` — exige `pnpm build` au préalable) |
 | `pnpm bundle:hostinger` | Génère le bundle autonome de production `release/hostinger-api` prêt à être envoyé sur Hostinger (via `npm`, sans `workspace:*`) |
 | `pnpm dev:web` | Démarre la carte client PWA et la console Super Admin en développement (Vite, `http://localhost:5173`) |
-| `pnpm build:web` | Vérifie les types puis construit le frontend (dossier `apps/web/dist`) |
+| `pnpm build:web` | Vérifie les types puis construit uniquement le frontend (dossier `apps/web/dist`) |
 
 Commandes équivalentes directement dans `apps/api` (scripts de `apps/api/package.json`) :
 
@@ -178,7 +179,12 @@ La console Super Admin permet de gérer toute la plateforme :
 | Mon compte | `#admin/account` | Profil (`GET /auth/me`), changement de mot de passe, déconnexion simple ou de toutes les sessions |
 | Système & API | `#admin/system` | État de `/health` et `/health/db`, liens vers `/docs` et `/openapi.json`, accès à l'explorateur d'API (`#admin/api`) |
 
-- URL de l'API côté frontend : variable `VITE_PUBLIC_API_URL` (défaut `http://localhost:3000`), à définir au build (`apps/web/.env.production` ou variables d'environnement du build).
+- URL de l'API côté frontend (sans reconstruire le site, par ordre de priorité) :
+  1. adresse enregistrée depuis l'écran de connexion super admin (bouton « Configurer l'adresse de l'API », stockée dans le navigateur) ;
+  2. `apiUrl` dans `apps/web/dist/config.js` (fichier copié depuis `apps/web/public/config.js`, modifiable directement sur l'hébergement) ;
+  3. variable de build `VITE_PUBLIC_API_URL` (`apps/web/.env.production` ou variables d'environnement du build) ;
+  4. `http://localhost:3000` par défaut.
+- En développement local (`pnpm dev`), l'API accepte automatiquement les origines `http://localhost:*` lorsque la requête arrive elle-même sur `localhost` ; en production, seules les origines de `CORS_ORIGINS` sont autorisées.
 - Authentification : `POST /api/v1/auth/login` (jeton d'accès court + refresh token rotatif stocké dans `localStorage`, rafraîchissement automatique sur `401`, déconnexion propre si la session est révoquée). Première installation : `GET /api/v1/auth/setup-status` + `POST /api/v1/auth/setup`.
 - Les comptes non super admin connectés sur `#admin` voient un écran « Accès refusé » ; les routes `/api/v1/admin/*` restent de toute façon protégées côté serveur.
 - Explorateur d'API (`#admin/api`) : tous les endpoints publiés par `/openapi.json`, filtres par groupe, paramètres de chemin, query string, corps JSON généré depuis les schémas et exécution réelle authentifiée.

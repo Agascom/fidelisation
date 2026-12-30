@@ -28,6 +28,23 @@ describe("Première installation : création du super administrateur", () => {
     expect(() => parseSuperAdminArgs(["--inconnu"])).toThrow(/Option inconnue/);
   });
 
+  it("accepte les origines localhost quand l'API est appelée en local, et les refuse à distance", async () => {
+    const local = await request(ctx.app)
+      .options("/api/v1/auth/setup-status")
+      .set("Host", "localhost:3000")
+      .set("Origin", "http://localhost:4173")
+      .set("Access-Control-Request-Method", "GET");
+    expect(local.status).toBe(204);
+    expect(local.headers["access-control-allow-origin"]).toBe("http://localhost:4173");
+
+    const remote = await request(ctx.app)
+      .options("/api/v1/auth/setup-status")
+      .set("Host", "api.exemple.ga")
+      .set("Origin", "http://localhost:4173")
+      .set("Access-Control-Request-Method", "GET");
+    expect(remote.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
   it("signale qu'aucune installation n'est nécessaire quand un super admin existe", async () => {
     const status = await request(ctx.app).get("/api/v1/auth/setup-status");
     expect(status.status).toBe(200);

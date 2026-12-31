@@ -24,9 +24,12 @@ export class CatalogServicesService {
         .values({
           salonId,
           name: input.name,
+          description: input.description ?? null,
+          category: input.category ?? null,
           priceXaf: input.priceXaf,
           durationMinutes: input.durationMinutes ?? null,
           isHaircut: input.isHaircut,
+          relanceDelayDays: input.relanceDelayDays ?? null,
         })
         .returning();
       const created = inserted[0];
@@ -65,11 +68,16 @@ export class CatalogServicesService {
         .update(services)
         .set({
           ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.category !== undefined ? { category: input.category } : {}),
           ...(input.priceXaf !== undefined ? { priceXaf: input.priceXaf } : {}),
           ...(input.durationMinutes !== undefined
             ? { durationMinutes: input.durationMinutes }
             : {}),
           ...(input.isHaircut !== undefined ? { isHaircut: input.isHaircut } : {}),
+          ...(input.relanceDelayDays !== undefined
+            ? { relanceDelayDays: input.relanceDelayDays }
+            : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
           updatedAt: new Date(),
         })

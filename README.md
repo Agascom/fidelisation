@@ -8,20 +8,21 @@ Le nom commercial de la plateforme est configurable via la variable d'environnem
 
 ## État d'avancement du projet
 
-Le développement suit strictement le découpage en **6 phases** de `AGENTS.md` : une phase est livrée, testée et documentée, puis on attend votre validation avant de commencer la suivante.
+Le développement suit le découpage en **phases A → G** : une phase est livrée, testée et documentée, puis on attend la validation avant de commencer la suivante. Chaque phase est vérifiée par `pnpm test` (backend sur vrai PostgreSQL) et `pnpm --filter @fideli/web build` (frontend TypeScript strict).
 
 | Phase | Contenu | Statut |
 |---|---|---|
-| **1** | Monorepo pnpm, schéma Neon Drizzle (22 tables) et migrations versionnées, authentification sécurisée (Argon2id, JWT courts, refresh tokens rotatifs avec révocation de famille), RBAC, isolation multi-salons, gestion super admin (salons + suivi abonnements), gestion gérant (membres du salon), clients de base (création, liste, fiche, consentements, export et anonymisation RGPD), middleware `/internal/cron/*` secret (sans faux jobs), tests unitaires et d'intégration sur vrai PostgreSQL, OpenAPI 3.1, guides de déploiement Neon & Hostinger, bundle de production Hostinger testé | **Livrée — en attente de votre accord pour la Phase 2 (et de vos accès pour l'essai Hostinger réel)** |
-| **2** | Clients complets, programmes de fidélité (tampons / points), cartes web personnelles par lien à jeton long révocable, QR codes, visites (idempotence, anti-doublon, annulation tracée), application mobile Expo de base | Livrée |
-| **3** | Parrainage complet (qualification après 1re visite payée du filleul nouveau client), paliers configurables, récompenses à usage unique | Livrée |
-| **4** | Worker WhatsApp (`apps/wa-worker`, Baileys officiel sur VPS / PC dev, jamais sur Hostinger), une session par salon, appairage par code à 8 chiffres (WhatsApp > Appareils liés > Lier un appareil), auth chiffrée en PostgreSQL, file `outbox_messages`, messages transactionnels | Livrée |
-| **5** | Relances d'inactivité calculées (médiane des visites, 14 jours par défaut), rappels de rendez-vous, campagnes/diffusions protégées et consentements « STOP » | Livrée |
-| **6** | Super admin complet, suivi des paiements d'abonnements, statistiques, finitions | Livrée |
-| **7** | Relances configurables (intervalle par salon/client), chatbot IA confirmation rendez-vous (OUI/NON/REPORTER via WhatsApp) | Livrée |
-| **8** | Abonnements & suivi des paiements (plan, statut, montant XAF), statistiques détaillées (CA, top services/clients, taux de rétention) | Livrée |
+| **A — Architecture et authentification** | Monorepo, schéma Neon Drizzle et migrations versionnées, authentification sécurisée (Argon2id, JWT courts, refresh tokens rotatifs avec révocation de famille), RBAC (Super Admin / Gérant / Employé), isolation multi-salons, OpenAPI 3.1. Frontend : socle React + Vite + Tailwind + TanStack Query + React Router, client API centralisé, contexte d'authentification, layouts et routes protégées par rôle, carte client PWA conservée | Livrée |
+| **B — Administration SaaS** | Dashboard super admin connecté aux statistiques réelles, gestion des salons (création/modification/activation/suspension), gestion des abonnements (formule, statut, montant XAF, dates), comptes administrateurs, journaux | Livrée |
+| **C — Gestion du salon** | Salon actif (sélecteur + persistance), dashboard gérant, clients (liste/recherche/création/modification), caisse, employés, paramètres du salon | Livrée |
+| **D — Fidélité et caisse** | Cartes de fidélité (programme, couleurs, QR), page publique client `/c/:token` (progression, tampons, récompenses, forfait, RDV, consentements), caisse complète (scan, tampon, récompense, déduction forfait, prestation réalisée) | Livrée |
+| **E — Prestations et forfaits** | Catalogue de prestations (catégorie, délai de relance, coupe), formules de forfaits (activation/désactivation), forfaits clients (activation manuelle, séance, geste, prolongation, annulation), historique des ventes (filtrage période/employé, payées/offertes/forfait) | Livrée |
+| **F — Agenda** | Vue journalière (grille horaire, statuts colorés, actions rapides), vue hebdomadaire, créneaux disponibles réels (`/available-slots`), création de rendez-vous avec affectation employé, **prévention des chevauchements**, agenda employé | Livrée |
+| **G — Finalisation** | Tests d'intégration des rendez-vous (chevauchements, statuts, créneaux, isolation), corrections des désalignements frontend/backend (formats de liste `{ data, pagination }`, champs prestations et forfaits), documentation (README API et Web), build de production et bundle Hostinger | Livrée |
 
-Les guides de déploiement du **worker (PM2 sur VPS)** et de **génération de l'APK Android** seront écrits respectivement avec les phases **4** et **2**, lorsque ces applications existeront réellement (jamais de faux livrables).
+Le nom commercial `FideliSalon` est défini dans une **constante centrale** (`packages/shared/src/constants/index.ts`, `DEFAULT_BRAND_NAME`), surchargeable via la variable d'environnement `BRAND_NAME`.
+
+Documentation dédiée : [API](apps/api/README.md) · [Web](apps/web/README.md) · [Déploiement Neon](docs/deployment-neon.md) · [Déploiement Hostinger](docs/deployment-hostinger-api.md).
 
 ---
 

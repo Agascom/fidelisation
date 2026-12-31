@@ -24,6 +24,9 @@ export const appointments = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }),
     status: appointmentStatusEnum("status").$type<AppointmentStatus>().notNull().default("BOOKED"),
     notes: text("notes"),
+    assignedMembershipId: uuid("assigned_membership_id").references(() => memberships.id, {
+      onDelete: "set null",
+    }),
     createdByMembershipId: uuid("created_by_membership_id").references(() => memberships.id, {
       onDelete: "set null",
     }),

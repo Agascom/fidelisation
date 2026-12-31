@@ -29,6 +29,20 @@
       "when": 1798630756621,
       "tag": "0003_magical_wild_child",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798717156621,
+      "tag": "0004_appointment_employee_assignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798803556621,
+      "tag": "0005_service_details",
+      "breakpoints": true
     }
   ]
 }

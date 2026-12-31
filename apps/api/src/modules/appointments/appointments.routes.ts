@@ -2,10 +2,12 @@ import { Router, type RequestHandler } from "express";
 import {
   AppError,
   appointmentListQuerySchema,
+  availableSlotsQuerySchema,
   createAppointmentSchema,
   updateAppointmentStatusSchema,
   uuidSchema,
   type AppointmentListQuery,
+  type AvailableSlotsQuery,
   type CreateAppointmentInput,
   type UpdateAppointmentStatusInput,
 } from "@fideli/shared";
@@ -41,6 +43,22 @@ export function createAppointmentsRouter(db: AppDatabase, env: AppEnv): Router {
       next(error);
     }
   });
+
+  router.get(
+    "/available-slots",
+    validateQuery(availableSlotsQuerySchema),
+    async (_req, res, next) => {
+      try {
+        const salonContext = res.locals.salonContext;
+        if (!salonContext) throw AppError.forbidden();
+        res.status(200).json(
+          await service.availableSlots(salonContext.salonId, queryOf<AvailableSlotsQuery>(res))
+        );
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
 
   router.post("/", validateBody(createAppointmentSchema), async (req, res, next) => {
     try {

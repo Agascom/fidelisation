@@ -219,6 +219,23 @@ class ApiClient {
     return data;
   }
 
+  async setupFirstSuperAdmin(data: {
+    fullName: string;
+    email: string;
+    password: string;
+  }): Promise<{ user: User; tokens: AuthTokens }> {
+    const result = await this.request<{ user: User; tokens: AuthTokens }>(
+      "/api/v1/auth/setup",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    );
+    this.saveTokens(result.tokens);
+    this.saveUser(result.user);
+    return result;
+  }
+
   async logout(): Promise<void> {
     try {
       if (this.refreshToken) {

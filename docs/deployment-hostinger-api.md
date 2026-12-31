@@ -329,7 +329,7 @@ Vous obtiendrez en sortie les UUID des 2 salons créés, l'email du super admin 
 
 Le seed n'est pas obligatoire : après `npm run migrate`, deux options simples permettent de créer le super administrateur.
 
-**Option A — depuis le navigateur** : ouvrez la console `https://votre-domaine/#admin`. Si aucun super administrateur n'existe, le formulaire **« Première installation »** s'affiche et crée le compte directement (API : `GET /api/v1/auth/setup-status`, puis `POST /api/v1/auth/setup`).
+**Option A — depuis le navigateur** : ouvrez `https://votre-domaine/`. Si aucun super administrateur n'existe, le formulaire **« Première installation »** s'affiche et crée le compte directement (API : `GET /api/v1/auth/setup-status`, puis `POST /api/v1/auth/setup`).
 
 **Option B — en SSH** (création ou mot de passe oublié), avec `~/fideli-api/.env` renseigné :
 

@@ -95,7 +95,7 @@ fs.writeFileSync(
     "     npm run migrate",
     "     npm run superadmin   (cree le super admin : email, nom, mot de passe masque)",
     "     npm run seed   (optionnel : donnees de demonstration + super admin via SEED_*)",
-    "6. Le super admin peut aussi etre cree depuis le navigateur sur /#admin (Premiere installation).",
+    "6. Le super admin peut aussi etre cree depuis le navigateur sur / (Premiere installation).",
     "7. Guide complet : docs/deployment-hostinger-api.md du depot.",
     "",
   ].join("\n"),

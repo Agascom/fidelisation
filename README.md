@@ -157,38 +157,32 @@ Une fois `pnpm dev:api` ou `pnpm start:api` lancé :
 - Document OpenAPI 3.1 : <http://localhost:3000/openapi.json>
 - Interface de documentation ReDoc : <http://localhost:3000/docs>
 
-### 6. Application web : carte client PWA et console Super Admin
+### 6. Application web : console FideliSalon et carte client
 
-L'application React de `apps/web` regroupe les deux interfaces, routées par le hash de l'URL (aucune configuration serveur supplémentaire) :
+L'application React de `apps/web` utilise React Router (historique HTML5, fallback SPA côté hébergement) :
 
-- **Carte client PWA** (route par défaut) : `http://localhost:5173/` ou `http://localhost:5173/?token=<jeton>`.
-- **Console Super Admin** : `http://localhost:5173/#admin`.
+| Espace | Route | Accès |
+|---|---|---|
+| Connexion | `/` et `/login` | Public |
+| Super Admin | `/admin/*` | Super administrateur |
+| Gérant | `/gerant/*` | Gérant du salon |
+| Employé | `/employe/*` | Employé du salon |
+| Carte client | `/c/:token` | Public (jeton long révocable, sans compte) |
 
 #### Créer le compte super administrateur (simple)
 
-1. **Depuis le navigateur (première installation)** : ouvrez `/#admin`. Tant qu'aucun super administrateur n'existe en base, la console affiche directement le formulaire **« Première installation »** (nom, email, mot de passe). Le compte est créé et vous êtes connecté immédiatement. Dès qu'un super administrateur existe, ce formulaire disparaît et laisse place à la connexion classique (`GET /api/v1/auth/setup-status`, `POST /api/v1/auth/setup`).
+1. **Depuis le navigateur (première installation)** : ouvrez `/`. Tant qu'aucun super administrateur n'existe en base, l'écran de connexion affiche le formulaire **« Première installation »** (nom, email, mot de passe). Le compte est créé et vous êtes connecté immédiatement. Dès qu'un super administrateur existe, ce formulaire disparaît et laisse place à la connexion classique (`GET /api/v1/auth/setup-status`, `POST /api/v1/auth/setup`).
 2. **En ligne de commande (création ou mot de passe oublié)** : `pnpm superadmin` (dans `apps/api` en SSH : `node dist/scripts/superadmin.js` ou `pnpm --filter @fideli/api superadmin:run`). La commande demande l'email, le nom et le mot de passe (masqué), crée le compte ou réinitialise celui qui a cet email et révoque ses anciennes sessions. Version non interactive : `pnpm superadmin -- --email admin@exemple.ga --password "MotDePasseLong" --name "Nom"`.
 3. Le seed (`pnpm db:seed`) continue de créer un super administrateur de démonstration avec `SEED_SUPER_ADMIN_EMAIL` / `SEED_SUPER_ADMIN_PASSWORD` — ce n'est plus obligatoire pour démarrer.
 
-La console Super Admin permet de gérer toute la plateforme :
-
-| Vue | Hash | Contenu |
-|---|---|---|
-| Vue d'ensemble | `#admin` | L'essentiel de l'activité en chiffres, guide « Pour démarrer » si aucun salon, accès direct aux espaces salons |
-| Salons | `#admin/salons` | Liste paginée, recherche, création de salon avec gérant, édition, suspension/réactivation (`/api/v1/admin/salons*`) |
-| Espace salon | `#admin/salons/<salonId>/<onglet>` | Onglets regroupés en 3 familles : **Pilotage** (Vue d'ensemble, Clients avec export RGPD/anonymisation, Visites, Rendez-vous, Cartes, Récompenses), **Croissance** (Programmes, Catalogue, Parrainage, Campagnes, Relances, Confirmation IA), **Salon** (Équipe, Abonnement, Statistiques) |
-| Mon compte | `#admin/account` | Profil (`GET /auth/me`), changement de mot de passe, déconnexion simple ou de toutes les sessions |
-| Système & API | `#admin/system` | État de `/health` et `/health/db`, liens vers `/docs` et `/openapi.json`, accès à l'explorateur d'API (`#admin/api`) |
-
 - URL de l'API côté frontend (sans reconstruire le site, par ordre de priorité) :
-  1. adresse enregistrée depuis l'écran de connexion super admin (bouton « Configurer l'adresse de l'API », stockée dans le navigateur) ;
+  1. adresse enregistrée depuis l'écran de connexion (bouton « Configurer l'adresse de l'API », stockée dans le navigateur) ;
   2. `apiUrl` dans `apps/web/dist/config.js` (fichier copié depuis `apps/web/public/config.js`, modifiable directement sur l'hébergement) ;
   3. variable de build `VITE_PUBLIC_API_URL` (`apps/web/.env.production` ou variables d'environnement du build) ;
   4. `http://localhost:3000` par défaut.
 - En développement local (`pnpm dev`), l'API accepte automatiquement les origines `http://localhost:*` lorsque la requête arrive elle-même sur `localhost` ; en production, seules les origines de `CORS_ORIGINS` sont autorisées.
 - Authentification : `POST /api/v1/auth/login` (jeton d'accès court + refresh token rotatif stocké dans `localStorage`, rafraîchissement automatique sur `401`, déconnexion propre si la session est révoquée). Première installation : `GET /api/v1/auth/setup-status` + `POST /api/v1/auth/setup`.
-- Les comptes non super admin connectés sur `#admin` voient un écran « Accès refusé » ; les routes `/api/v1/admin/*` restent de toute façon protégées côté serveur.
-- Explorateur d'API (`#admin/api`) : tous les endpoints publiés par `/openapi.json`, filtres par groupe, paramètres de chemin, query string, corps JSON généré depuis les schémas et exécution réelle authentifiée.
+- Les routes `/api/v1/admin/*` sont protégées par rôle côté serveur ; l'interface masque les accès non autorisés mais ne constitue jamais une protection.
 
 ---
 

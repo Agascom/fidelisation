@@ -4,8 +4,8 @@ Interface web de la plateforme **FideliSalon**, entièrement en **français**, r
 
 | Espace | Route | Accès |
 |---|---|---|
-| **Carte client PWA** | `/` et `/c/:token` | Public (lien secret à jeton long, sans compte) |
-| **Connexion** | `/login` | Public |
+| **Connexion** | `/` et `/login` | Public |
+| **Carte client** | `/c/:token` | Public (lien secret à jeton long, sans compte) |
 | **Super Admin** | `/admin/*` | Super administrateur |
 | **Gérant** | `/gerant/*` | Gérant du salon |
 | **Employé** | `/employe/*` | Employé du salon |
@@ -54,7 +54,6 @@ Copy-Item apps/web/.env.example apps/web/.env
 | `@hookform/resolvers` | 3.10.0 | Résolveur Zod pour React Hook Form |
 | `zod` | 4.6.7 | Validation des formulaires (réutilise `@fideli/shared` quand pertinent) |
 | `clsx` / `tailwind-merge` | 2.1.0 / 2.6.0 | Fusion de classes conditionnelles |
-| `vite-plugin-pwa` | 2.0.0 | Carte client installable (PWA) |
 
 ---
 
@@ -101,8 +100,9 @@ pnpm dev:web
 
 Ouvrez <http://localhost:5173> :
 
-- carte client PWA par défaut ;
-- console Super Admin, gérant et employé via leurs routes respectives ;
+- écran de connexion à `/` ;
+- consoles Super Admin, gérant et employé via leurs routes respectives ;
+- carte client publique via `/c/:token` ;
 - première installation super admin possible depuis l'écran de connexion.
 
 ### Création du compte super administrateur
@@ -128,7 +128,7 @@ Ouvrez <http://localhost:5173> :
 pnpm build:web
 ```
 
-Le résultat se trouve dans `apps/web/dist` (fichiers statiques : `index.html`, `assets/`, `config.js`, Service Worker PWA).
+Le résultat se trouve dans `apps/web/dist` (fichiers statiques : `index.html`, `assets/`, `config.js`).
 
 > Le chunk JavaScript principal peut dépasser 500 kB : un code-splitting par espace (imports dynamiques) est prévu en amélioration continue, sans bloquer la fonctionnalité.
 
@@ -146,7 +146,7 @@ Hostinger héberge le frontend en **fichiers statiques** (pas de Node.js requis 
    ```
    (ou utilisez la variable de build `VITE_PUBLIC_API_URL` avant compilation).
 4. Côté API, ajoutez l'origine du site web à `CORS_ORIGINS` (séparée par des virgules, jamais `*`).
-5. La carte client PWA est accessible via `/c/:token` (jeton long et révocable fourni par le salon).
+5. La carte client est accessible via `/c/:token` (jeton long et révocable fourni par le salon).
 
 > Le routage React Router utilise l'historique HTML5. Sur un hébergement statique, configurez le serveur pour renvoyer toutes les inconnues vers `index.html` (fallback SPA), ou préférez le mode hash si nécessaire.
 

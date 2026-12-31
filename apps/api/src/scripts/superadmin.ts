@@ -182,7 +182,7 @@ async function runCli(): Promise<void> {
     console.log(`  Email : ${result.email}`);
     console.log(`  Nom   : ${result.fullName}`);
     const webUrl = (process.env.PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/+$/, "");
-    console.log(`  Console : ${webUrl}/#admin`);
+    console.log(`  Console : ${webUrl}/login`);
   } finally {
     await pool.end();
   }
